@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, Form, Input, InputNumber, Select, Button, Space, Table, Popconfirm, Alert, Typography, message } from 'antd';
+import { Modal, Form, Input, InputNumber, Select, Button, Space, Popconfirm, Alert, Typography, message , Table } from 'antd';
 import { AppstoreOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import StatusTag from './StatusTag';
 import ImageInputPreview from './ImageInputPreview';

@@ -129,7 +129,7 @@ export default function BookRoomModal({ isOpen, onClose, initialLocation, initia
 
   // Filter out rooms under active maintenance according to Section 8
   const selectableRooms = useMemo(() => {
-    return locations.filter(loc => loc.status !== 'maintenance');
+    return locations.filter(loc => loc.status !== 'maintenance' && loc.category?.toLowerCase() !== 'staff lounge');
   }, [locations]);
 
   // Fetch slots whenever location and date change

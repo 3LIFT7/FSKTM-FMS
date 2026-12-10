@@ -482,6 +482,7 @@ export default function Reports() {
       title: 'Total Borrowed Requests',
       dataIndex: 'loan_count',
       key: 'loan_count',
+      sorter: (a, b) => Number(a.loan_count || 0) - Number(b.loan_count || 0),
       render: (count) => (
         <Space direction="vertical" size={2}>
           <Tag color="orange" style={{ fontWeight: 700, fontSize: 12 }}>

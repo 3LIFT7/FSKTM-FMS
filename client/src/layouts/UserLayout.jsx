@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import NotificationBell from '../components/NotificationBell';
 import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom';
-import { Layout, Menu, Avatar, Dropdown, Button, Space, Typography, Drawer, Grid } from 'antd';
+import { Layout, Menu, Avatar, Dropdown, Button, Space, Typography, Drawer } from 'antd';
 import {
   DashboardOutlined,
   CompassOutlined,
@@ -17,7 +17,6 @@ import StatusTag from '../components/StatusTag';
 
 const { Header, Content, Footer } = Layout;
 const { Text } = Typography;
-const { useBreakpoint } = Grid;
 
 export const menus = {
   Student: ['dashboard', 'availability', 'devices', 'my-bookings', 'report-issue'],
@@ -29,8 +28,6 @@ export const menus = {
 export default function UserLayout() {
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const screens = useBreakpoint();
-  const isPhone = screens.md === false;
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -123,6 +120,7 @@ export default function UserLayout() {
   return (
     <Layout style={{ minHeight: '100vh', background: '#F8FAFC' }}>
       <Header
+        className="user-layout-header"
         style={{
           position: 'sticky',
           top: 0,
@@ -138,14 +136,14 @@ export default function UserLayout() {
       >
         {/* Left side brand logo & phone-only hamburger */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {isPhone && (
+          {(
             <Button
               type="text"
-              className="phone-only-trigger"
+              className="navigation-menu-toggle"
               icon={<MenuOutlined style={{ fontSize: 18, color: '#1E293B' }} />}
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open mobile navigation"
-              style={{ padding: 4, width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ padding: 4, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
             />
           )}
 
@@ -167,8 +165,8 @@ export default function UserLayout() {
         </div>
 
         {/* Center Navigation Menu (Tablets & Desktops >= 768px) */}
-        {!isPhone && (
-          <div style={{ flex: 1, maxWidth: 680, margin: '0 24px' }} className="tablet-desktop-nav">
+        {(
+          <div style={{ flex: 1, minWidth: 0, maxWidth: 760, margin: '0 24px' }} className="tablet-desktop-nav">
             <Menu
               mode="horizontal"
               selectedKeys={selectedKeys}
@@ -258,7 +256,7 @@ export default function UserLayout() {
       </Drawer>
 
       {/* Centered Main Content Area */}
-      <Content style={{ padding: '20px 14px', maxWidth: 1200, width: '100%', margin: '0 auto' }}>
+      <Content className="user-layout-content" style={{ padding: '20px 14px', maxWidth: 1280, minWidth: 0, width: '100%', margin: '0 auto' }}>
         <Outlet />
       </Content>
 

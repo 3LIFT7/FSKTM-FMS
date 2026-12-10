@@ -51,7 +51,7 @@ async function runMigrations() {
     ALTER TABLE device_bookings ADD COLUMN IF NOT EXISTS rated_at TIMESTAMP WITH TIME ZONE;
     ALTER TABLE device_bookings DROP CONSTRAINT IF EXISTS device_bookings_status_check;
     ALTER TABLE device_bookings ADD CONSTRAINT device_bookings_status_check
-      CHECK (status IN ('pending', 'pending_lecturer', 'pending_technician', 'approved', 'checked_out', 'returned', 'rejected'));
+      CHECK (status IN ('pending', 'pending_lecturer', 'pending_technician', 'approved', 'checked_out', 'returned', 'rejected', 'cancelled'));
 
     ALTER TABLE issue_reports ALTER COLUMN reported_by DROP NOT NULL;
     ALTER TABLE issue_reports ADD COLUMN IF NOT EXISTS guest_name VARCHAR(255);

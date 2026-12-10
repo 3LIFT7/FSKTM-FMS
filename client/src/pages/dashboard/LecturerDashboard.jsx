@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Row, Col, Card, Statistic, Table, Button, Empty, Space, Typography, Tag, message } from 'antd';
+import { Row, Col, Card, Statistic, Button, Empty, Popconfirm, Space, Typography, Tag, message , Table } from 'antd';
 import {
   CalendarOutlined,
   PlusOutlined,
@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import BookRoomModal from '../booking/BookRoomModal';
 import WeeklyTimetable from '../../components/WeeklyTimetable';
+import StatusTag from '../../components/StatusTag';
 import { formatDateTime } from '../../utils/date';
 
 const { Title, Text, Paragraph } = Typography;
@@ -24,6 +25,7 @@ export default function LecturerDashboard() {
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [selectedSlotForBooking, setSelectedSlotForBooking] = useState(null);
   const [loanRequests, setLoanRequests] = useState([]);
+  const [myLoanRequests, setMyLoanRequests] = useState([]);
   const [loanActionId, setLoanActionId] = useState(null);
 
   useEffect(() => {
@@ -51,6 +53,11 @@ export default function LecturerDashboard() {
         );
       }
       if (loanData.success) {
+        setMyLoanRequests(
+          loanData.loans
+            .filter((loan) => Number(loan.user_id) === Number(user?.user_id))
+            .sort((a, b) => new Date(b.created_at || b.expected_return_time) - new Date(a.created_at || a.expected_return_time))
+        );
         setLoanRequests(
           loanData.loans
             .filter(
@@ -85,6 +92,21 @@ export default function LecturerDashboard() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not review request');
+      message.success(data.message);
+      await fetchLecturerData();
+    } catch (err) {
+      message.error(err.message);
+    } finally {
+      setLoanActionId(null);
+    }
+  }
+
+  async function cancelMyLoan(loanId) {
+    setLoanActionId(loanId);
+    try {
+      const res = await fetch(`/api/device-loans/${loanId}`, { method: 'DELETE', credentials: 'include' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not cancel request');
       message.success(data.message);
       await fetchLecturerData();
     } catch (err) {
@@ -203,8 +225,7 @@ export default function LecturerDashboard() {
         lecturerName={user?.name}
       />
 
-      {/* Device Loans Awaiting Approval */}
-      <Card
+      {loanRequests.length > 0 && <Card
         title={<Space><LaptopOutlined /><span>Device Loans Awaiting Your Approval</span><Tag color="blue">{loanRequests.length}</Tag></Space>}
         bordered={false}
         style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
@@ -230,7 +251,30 @@ export default function LecturerDashboard() {
             { title: 'Review', key: 'review', width: 155, render: (_, row) => <Space size={6}><Button size="small" type="primary" loading={loanActionId === row.loan_id} onClick={() => reviewLoan(row.loan_id, 'lecturer_approve')}>Approve</Button><Button size="small" danger loading={loanActionId === row.loan_id} onClick={() => reviewLoan(row.loan_id, 'reject')}>Reject</Button></Space> },
           ]}
         />
-      </Card>
+      </Card>}
+
+      {myLoanRequests.length > 0 && <Card
+        title={<Space><LaptopOutlined /><span>My Device Loan Requests</span><Tag color="blue">{myLoanRequests.length}</Tag></Space>}
+        bordered={false}
+        style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
+      >
+        <Table
+          size="small"
+          rowKey="loan_id"
+          dataSource={myLoanRequests}
+          scroll={{ x: 600 }}
+          pagination={{ pageSize: 5, simple: true }}
+          columns={[
+            { title: 'Device', dataIndex: 'device_name', key: 'device_name', render: (name, row) => <div><Text strong>{name}</Text>{row.selected_accessories?.length > 0 && <div>{row.selected_accessories.map((item) => <Tag key={item} color="geekblue">{item}</Tag>)}</div>}</div> },
+            { title: 'Return By', dataIndex: 'expected_return_time', key: 'expected_return_time', render: (value) => <span style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{formatDateTime(value)}</span> },
+            { title: 'Status', dataIndex: 'status', key: 'status', render: (status) => <StatusTag status={status} /> },
+            { title: 'Purpose', dataIndex: 'purpose', key: 'purpose', ellipsis: true },
+            ...(myLoanRequests.some((loan) => ['pending', 'pending_lecturer', 'pending_technician'].includes(loan.status)) ? [
+              { title: 'Action', key: 'action', render: (_, row) => ['pending', 'pending_lecturer', 'pending_technician'].includes(row.status) && <Popconfirm title="Cancel device loan request?" description="The request will be withdrawn from approval." onConfirm={() => cancelMyLoan(row.loan_id)} okText="Cancel request" cancelText="Keep request" okButtonProps={{ danger: true }}><Button size="small" danger loading={loanActionId === row.loan_id}>Cancel</Button></Popconfirm> },
+            ] : []),
+          ]}
+        />
+      </Card>}
 
       <BookRoomModal
         isOpen={isBookModalOpen}

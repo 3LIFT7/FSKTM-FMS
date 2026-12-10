@@ -318,6 +318,70 @@ async function requestDeviceLoan(req, res) {
   }
 }
 
+// DELETE /api/device-loans/:id (borrower cancels a request before staff approval)
+async function cancelDeviceLoanRequest(req, res) {
+  try {
+    const loanId = Number(req.params.id);
+    if (!Number.isInteger(loanId) || loanId <= 0) {
+      return res.status(400).json({ error: 'Invalid device loan request.' });
+    }
+
+    const result = await withTransaction(async (tx) => {
+      const loanRes = await tx.query(
+        `SELECT dl.loan_id, dl.user_id, dl.status, dl.lecturer_approver_id,
+                d.name AS device_name, dl.selected_accessories
+         FROM device_bookings dl
+         JOIN devices d ON d.device_id = dl.device_id
+         WHERE dl.loan_id = $1
+         FOR UPDATE`,
+        [loanId]
+      );
+      if (!loanRes.rows.length) {
+        const err = new Error('Device loan request not found.');
+        err.status = 404;
+        throw err;
+      }
+
+      const loan = loanRes.rows[0];
+      if (Number(loan.user_id) !== Number(req.user.user_id)) {
+        const err = new Error('You can only cancel your own device loan requests.');
+        err.status = 403;
+        throw err;
+      }
+      if (!['pending', 'pending_lecturer', 'pending_technician'].includes(loan.status)) {
+        const err = new Error('Only requests awaiting approval can be cancelled.');
+        err.status = 400;
+        throw err;
+      }
+
+      await tx.query(`UPDATE device_bookings SET status = 'cancelled' WHERE loan_id = $1`, [loanId]);
+      return {
+        deviceName: loan.device_name,
+        accessories: parseAccessories(loan.selected_accessories),
+        lecturerId: loan.status === 'pending_lecturer' ? loan.lecturer_approver_id : null,
+      };
+    });
+
+    if (result.lecturerId) {
+      const accessoryText = result.accessories.length ? ` (with accessories: ${result.accessories.join(', ')})` : '';
+      await createUserNotification({
+        userId: result.lecturerId,
+        type: 'device_loan',
+        title: 'Device loan request cancelled',
+        message: `A request for ${result.deviceName}${accessoryText} was cancelled by the borrower.`,
+        entityType: 'device_loan',
+        entityId: loanId,
+      });
+    }
+
+    return res.json({ success: true, message: 'Device loan request cancelled.' });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    console.error('cancelDeviceLoanRequest error:', err);
+    return res.status(500).json({ error: 'Failed to cancel device loan request.' });
+  }
+}
+
 // PATCH /api/device-loans/:id/status (lecturer_approve, approve, reject, checkout, return)
 async function updateLoanStatus(req, res) {
   try {
@@ -689,6 +753,7 @@ module.exports = {
   getLecturers,
   getDeviceLoans,
   requestDeviceLoan,
+  cancelDeviceLoanRequest,
   updateLoanStatus,
   rateReturnedLoan,
 };

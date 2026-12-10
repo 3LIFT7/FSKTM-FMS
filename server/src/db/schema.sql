@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS device_bookings (
     checkout_time TIMESTAMP WITH TIME ZONE,
     expected_return_time TIMESTAMP WITH TIME ZONE NOT NULL,
     actual_return_time TIMESTAMP WITH TIME ZONE,
-    status VARCHAR(50) NOT NULL DEFAULT 'pending_technician' CHECK (status IN ('pending', 'pending_lecturer', 'pending_technician', 'approved', 'checked_out', 'returned', 'rejected')),
+    status VARCHAR(50) NOT NULL DEFAULT 'pending_technician' CHECK (status IN ('pending', 'pending_lecturer', 'pending_technician', 'approved', 'checked_out', 'returned', 'rejected', 'cancelled')),
     purpose TEXT,
     selected_accessories TEXT,
     approved_by INT REFERENCES users(user_id) ON DELETE SET NULL,

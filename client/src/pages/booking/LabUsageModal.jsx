@@ -69,7 +69,7 @@ export default function LabUsageModal({ isOpen, onClose, initialLocation, onLogC
   }
 
   const selectableRooms = useMemo(() => {
-    return locations.filter((loc) => loc.status !== 'maintenance');
+    return locations.filter((loc) => loc.status !== 'maintenance' && loc.category?.toLowerCase() !== 'staff lounge');
   }, [locations]);
 
   const durationText = useMemo(() => {

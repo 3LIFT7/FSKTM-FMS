@@ -604,6 +604,62 @@ describe('FSKTM-FMS Comprehensive Automated Security & Workflow Test Suite', () 
       assert.equal(maintAttempt.status, 400);
     });
 
+    test('Lecturers see their own loan requests and borrowers can only cancel their own pending requests', async () => {
+      const futureReturn = new Date(Date.now() + 96 * 3600 * 1000).toISOString();
+      const lecturerRequest = await apiRequest('/api/device-loans', {
+        method: 'POST',
+        token: lecturerToken,
+        body: { device_id: loanableDeviceId, expected_return_time: futureReturn, purpose: 'Lecturer cancellation test' },
+      });
+      assert.equal(lecturerRequest.status, 201);
+
+      const studentRequest = await apiRequest('/api/device-loans', {
+        method: 'POST',
+        token: studentToken,
+        body: {
+          device_id: loanableDeviceId,
+          expected_return_time: futureReturn,
+          purpose: 'Student cancellation test',
+          lecturer_approver_id: lecturerUser.user_id,
+        },
+      });
+      assert.equal(studentRequest.status, 201);
+
+      const lecturerLoans = await apiRequest('/api/device-loans', { token: lecturerToken });
+      assert.equal(lecturerLoans.status, 200);
+      assert.ok(lecturerLoans.body.loans.some((loan) => loan.loan_id === lecturerRequest.body.loan.loan_id));
+      assert.ok(lecturerLoans.body.loans.some((loan) => loan.loan_id === studentRequest.body.loan.loan_id));
+
+      const studentLoans = await apiRequest('/api/device-loans', { token: studentToken });
+      assert.equal(studentLoans.status, 200);
+      assert.ok(studentLoans.body.loans.some((loan) => loan.loan_id === studentRequest.body.loan.loan_id));
+      assert.ok(studentLoans.body.loans.every((loan) => loan.user_id === studentUser.user_id));
+
+      const cancelOtherBorrower = await apiRequest(`/api/device-loans/${studentRequest.body.loan.loan_id}`, {
+        method: 'DELETE',
+        token: lecturerToken,
+      });
+      assert.equal(cancelOtherBorrower.status, 403);
+
+      const cancelStudentRequest = await apiRequest(`/api/device-loans/${studentRequest.body.loan.loan_id}`, {
+        method: 'DELETE',
+        token: studentToken,
+      });
+      assert.equal(cancelStudentRequest.status, 200);
+
+      const cancelLecturerRequest = await apiRequest(`/api/device-loans/${lecturerRequest.body.loan.loan_id}`, {
+        method: 'DELETE',
+        token: lecturerToken,
+      });
+      assert.equal(cancelLecturerRequest.status, 200);
+
+      const cancelledRows = await query(
+        'SELECT status FROM device_bookings WHERE loan_id = ANY($1::int[]) ORDER BY loan_id',
+        [[lecturerRequest.body.loan.loan_id, studentRequest.body.loan.loan_id]]
+      );
+      assert.deepEqual(cancelledRows.rows.map((row) => row.status), ['cancelled', 'cancelled']);
+    });
+
     test('Allows multiple users to request the same available device, prevents duplicate active approvals, and persists ratings', async () => {
       const futureReturn = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
 

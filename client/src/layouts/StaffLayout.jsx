@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Layout, Menu, Avatar, Dropdown, Badge, Button, Space, Typography, Grid, Drawer } from 'antd';
+import { Layout, Menu, Avatar, Dropdown, Badge, Button, Space, Typography, Drawer } from 'antd';
 import {
   DashboardOutlined,
   CalendarOutlined,
@@ -24,14 +24,19 @@ import StatusTag from '../components/StatusTag';
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
-const { useBreakpoint } = Grid;
 
 export default function StaffLayout() {
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const screens = useBreakpoint();
-  const isPhone = screens.md === false;
+  const [isCompact, setIsCompact] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1024);
+  useEffect(() => {
+    const compactViewport = window.matchMedia('(max-width: 1023px)');
+    const updateViewport = () => setIsCompact(compactViewport.matches);
+    updateViewport();
+    compactViewport.addEventListener('change', updateViewport);
+    return () => compactViewport.removeEventListener('change', updateViewport);
+  }, []);
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -148,7 +153,7 @@ export default function StaffLayout() {
   return (
     <Layout style={{ minHeight: '100vh' }}>
       {/* Desktop & Tablet Sider (>= 768px) */}
-      {!isPhone && (
+      {!isCompact && (
         <Sider
           collapsible
           collapsed={collapsed}
@@ -277,7 +282,7 @@ export default function StaffLayout() {
 
       <Layout
         style={{
-          marginLeft: !isPhone ? (collapsed ? 80 : 250) : 0,
+          marginLeft: !isCompact ? (collapsed ? 80 : 250) : 0,
           transition: 'margin-left 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
           minHeight: '100vh',
         }}
@@ -299,9 +304,9 @@ export default function StaffLayout() {
           <Space align="center" size="middle">
             <Button
               type="text"
-              icon={isPhone ? <MenuOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              icon={isCompact ? <MenuOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
               onClick={() => {
-                if (isPhone) {
+                if (isCompact) {
                   setMobileDrawerOpen(true);
                 } else {
                   setCollapsed(!collapsed);
@@ -348,7 +353,7 @@ export default function StaffLayout() {
 
         <Content
           style={{
-            padding: isPhone ? '16px 12px' : '24px',
+            padding: isCompact ? '16px 12px' : '24px',
             minHeight: 280,
             background: '#F8FAFC',
             overflowY: 'auto',

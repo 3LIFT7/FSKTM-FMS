@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Upload, Button, Table, Alert, Progress, Space, Typography, Tag, Row, Col, message } from 'antd';
+import { Card, Upload, Button, Alert, Progress, Space, Typography, Tag, Row, Col, message , Table } from 'antd';
 import {
   InboxOutlined,
   DownloadOutlined,

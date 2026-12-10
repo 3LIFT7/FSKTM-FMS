@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Tabs, Table, Button, Input, Select, Tag, Space, Typography, Popconfirm, Modal, Form, Radio, Row, Col, Empty, Checkbox, Descriptions, Rate, message } from 'antd';
+import { Card, Tabs, Button, Input, Select, Tag, Space, Typography, Popconfirm, Modal, Form, Radio, Row, Col, Empty, Checkbox, Descriptions, Rate, message , Table } from 'antd';
 import {
   LaptopOutlined,
   PlusOutlined,
@@ -745,7 +745,9 @@ export default function DeviceManage() {
               children: (
                 <Table
                   dataSource={loans}
-                  columns={loanColumns}
+                  columns={loans.some((loan) => ['pending', 'pending_technician', 'approved', 'checked_out'].includes(loan.status))
+                    ? loanColumns
+                    : loanColumns.filter((column) => column.key !== 'actions')}
                   rowKey="loan_id"
                   loading={loading}
                   pagination={false}
@@ -878,7 +880,9 @@ export default function DeviceManage() {
 
                   <Table
                     dataSource={filteredHistoryLoans}
-                    columns={loanColumns}
+                    columns={filteredHistoryLoans.some((loan) => ['pending', 'pending_technician', 'approved', 'checked_out'].includes(loan.status))
+                      ? loanColumns
+                      : loanColumns.filter((column) => column.key !== 'actions')}
                     rowKey="loan_id"
                     loading={loading}
                     pagination={{ pageSize: 10 }}

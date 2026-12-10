@@ -91,7 +91,6 @@ export const FLOOR_PLANS = {
       angle: -32,
       rowBottom: [],
       rowTop: [
-        { code: 'BAS', name: 'Bilik Aktiviti Staf', capacity: 30, category: 'Staff Lounge', flexSpan: 1 },
         { code: 'BT-04', name: 'Bilik Tutorial 4', capacity: 35, category: 'Tutorial Room', flexSpan: 1 },
         { code: 'SCDMC', name: 'Soft Computing and Data Mining Centre', capacity: 40, category: 'Research Lab', flexSpan: 2 }
       ]

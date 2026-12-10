@@ -66,6 +66,54 @@
   box-shadow: 0 3px 10px rgb(32 63 145 / 18%);
 }
 
+.user-layout-header {
+  gap: 12px;
+}
+
+.navigation-menu-toggle {
+  display: none;
+  flex: 0 0 auto;
+}
+
+.tablet-desktop-nav {
+  min-width: 0;
+}
+
+.tablet-desktop-nav .ant-menu-overflow {
+  justify-content: center;
+}
+
+.tablet-desktop-nav .ant-menu-item,
+.tablet-desktop-nav .ant-menu-submenu {
+  padding-inline: 10px !important;
+}
+
+.user-layout-content,
+.user-layout-content > .ant-layout-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1023px) {
+  .navigation-menu-toggle {
+    display: inline-flex;
+  }
+
+  .tablet-desktop-nav {
+    display: none;
+  }
+
+  .user-layout-header {
+    padding-inline: 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .user-layout-content {
+    padding: 16px 8px !important;
+  }
+}
+
 /* Lab Manager reporting workspace */
 .reports-analytics-page {
   --reports-ink: #15213A;
@@ -327,6 +375,9 @@ body, #root {
   width: 100%;
 }
 
+html, body { max-width: 100%; overflow-x: hidden; }
+#root, #root > *, .ant-layout, .ant-layout-content, .ant-card, .ant-card-body, .ant-row, .ant-col, .ant-space, .ant-space-item { min-width: 0; max-width: 100%; }
+
 html:has(body[style*="overflow: hidden"]),
 html:has(body[style*="overflow-y: hidden"]) {
   overflow: hidden !important;
@@ -364,7 +415,15 @@ body[style*="overflow-y: hidden"] {
   -webkit-overflow-scrolling: touch;
 }
 
+.ant-table-wrapper .ant-table,
+.ant-table-wrapper .ant-table-container,
+.ant-table-wrapper table { width: 100% !important; }
+.ant-table-wrapper .ant-table-tbody > tr > td { min-width: 0; overflow-wrap: break-word; word-break: normal; }
+.ant-table-wrapper .ant-table-tbody > tr > td .ant-btn, .ant-table-wrapper .ant-table-tbody > tr > td .ant-tag { white-space: nowrap; }
+
 .ant-table-wrapper .ant-table-thead > tr > th {
+  background: #f8fafc !important;
+  text-align: start;
   white-space: nowrap !important;
   word-break: keep-all !important;
   overflow-wrap: normal !important;
@@ -374,17 +433,70 @@ body[style*="overflow-y: hidden"] {
   color: #475569 !important;
 }
 
+.ant-table-wrapper .ant-table-column-sorters {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.ant-table-wrapper .ant-table-column-title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ant-table-wrapper .ant-table-column-sorter {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-inline-start: 0 !important;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td,
+.ant-table-wrapper .ant-table-thead > tr > th {
+  vertical-align: middle;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  text-align: start;
+}
+
+.ant-table-wrapper .ant-table-cell .ant-tag {
+  border-radius: 4px;
+  margin-inline-end: 4px;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr:hover > td {
+  background: #f8fafc;
+}
+
+.ant-table-wrapper .ant-table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  margin: 16px 0 0 !important;
+}
+
+.ant-table-wrapper .ant-pagination-item,
+.ant-table-wrapper .ant-pagination-prev,
+.ant-table-wrapper .ant-pagination-next {
+  border-radius: 6px;
+}
+
+.ant-table-wrapper .ant-table-placeholder .ant-table-cell {
+  padding: 24px 12px !important;
+  text-align: center;
+}
+
 /* Staff & Student dashboard tables: wrap cleanly on tablet/desktop, scroll smoothly on narrow phones */
 @media (min-width: 768px) {
-  .staff-dashboard-table .ant-table-content {
-    overflow-x: hidden !important;
-  }
-
   .staff-dashboard-table .ant-table-thead > tr > th,
   .staff-dashboard-table .ant-table-tbody > tr > td {
     white-space: normal !important;
     word-break: normal !important;
-    overflow-wrap: anywhere !important;
+    overflow-wrap: break-word !important;
     font-size: clamp(10px, 0.75vw, 12px) !important;
   }
 
@@ -395,12 +507,12 @@ body[style*="overflow-y: hidden"] {
   .dashboard-compact-table .ant-table-thead > tr > th {
     white-space: normal !important;
     word-break: normal !important;
-    overflow-wrap: anywhere !important;
+    overflow-wrap: break-word !important;
   }
 
   .dashboard-compact-table .ant-table-tbody > tr > td {
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     word-break: break-word;
   }
 }
@@ -446,6 +558,12 @@ body[style*="overflow-y: hidden"] {
 .ant-table-cell .ant-tag {
   white-space: nowrap !important;
   font-size: clamp(10px, 0.85vw, 11px) !important;
+}
+
+.ant-list-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px !important;
 }
 
 /* Prevent empty tables from displaying redundant scrollbars */

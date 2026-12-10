@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, Descriptions, Tag, Button, Typography, Space, message, Tabs, Empty, Spin, Rate, Table } from 'antd';
+import { Modal, Descriptions, Tag, Button, Typography, Space, message, Tabs, Empty, Spin, Rate , Table } from 'antd';
 import {
   LaptopOutlined,
   EditOutlined,
@@ -90,7 +90,7 @@ export default function DeviceDetailModal({
       body { font-family: Arial, sans-serif; color: #172033; font-size: 12px; margin: 0; }
       h1 { font-size: 20px; margin: 0 0 4px; }
       .print-subtitle { color: #64748b; margin-bottom: 18px; }
-      table { width: 100%; border-collapse: collapse; }
+      Table { width: 100%; border-collapse: collapse; }
       th, td { padding: 8px; border: 1px solid #d9d9d9; text-align: left; vertical-align: top; }
       th { background: #fafafa; font-weight: 600; }
       .ant-pagination { display: none; }

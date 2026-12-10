@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Tabs, Table, Button, Popconfirm, Empty, Space, Typography, Tag, Modal, Form, Rate, Input, message } from 'antd';
+import { Card, Tabs, Button, Popconfirm, Empty, Space, Typography, Tag, Modal, Form, Rate, Input, message , Table } from 'antd';
 import {
   CalendarOutlined,
   LaptopOutlined,
@@ -31,6 +31,7 @@ export default function MyActivity() {
   const [loans, setLoans] = useState([]);
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loanActionId, setLoanActionId] = useState(null);
 
   useEffect(() => {
     fetchMyData();
@@ -57,9 +58,11 @@ export default function MyActivity() {
       }
       if (lData.success) {
         setLoans(
-          [...lData.loans].sort(
+          lData.loans
+            .filter((loan) => Number(loan.user_id) === Number(user?.user_id))
+            .sort(
             (a, b) => new Date(b.created_at || b.expected_return_time) - new Date(a.created_at || a.expected_return_time)
-          )
+            )
         );
       }
       if (rData.success) {
@@ -87,6 +90,21 @@ export default function MyActivity() {
       }
     } catch (err) {
       message.error(err.message);
+    }
+  }
+
+  async function handleCancelLoan(id) {
+    setLoanActionId(id);
+    try {
+      const res = await fetch(`/api/device-loans/${id}`, { method: 'DELETE', credentials: 'include' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to cancel device loan request');
+      message.success(data.message);
+      await fetchMyData();
+    } catch (err) {
+      message.error(err.message);
+    } finally {
+      setLoanActionId(null);
     }
   }
 
@@ -124,7 +142,7 @@ export default function MyActivity() {
       key: 'status',
       render: (status) => <StatusTag status={status} />,
     },
-    {
+    ...(bookings.some((booking) => !['rejected', 'cancelled'].includes(booking.status)) ? [{
       title: 'Action',
       key: 'action',
       render: (_, record) => {
@@ -144,7 +162,7 @@ export default function MyActivity() {
           </Popconfirm>
         );
       },
-    },
+    }] : []),
   ];
 
   const loanColumns = [
@@ -204,6 +222,25 @@ export default function MyActivity() {
       key: 'pickup_location',
       render: (location) => location || <Text type="secondary">Provided after technician approval</Text>,
     },
+    ...(user && ['student', 'lecturer'].includes(user.role)
+      && loans.some((loan) => ['pending', 'pending_lecturer', 'pending_technician'].includes(loan.status)) ? [{
+      title: 'Action',
+      key: 'action',
+      render: (_, record) => ['student', 'lecturer'].includes(user?.role)
+        && ['pending', 'pending_lecturer', 'pending_technician'].includes(record.status)
+        && (
+          <Popconfirm
+            title="Cancel device loan request?"
+            description="The request will be withdrawn from approval."
+            onConfirm={() => handleCancelLoan(record.loan_id)}
+            okText="Cancel request"
+            cancelText="Keep request"
+            okButtonProps={{ danger: true }}
+          >
+            <Button size="small" danger loading={loanActionId === record.loan_id} icon={<DeleteOutlined />}>Cancel</Button>
+          </Popconfirm>
+        ),
+    }] : []),
   ];
 
   const reportColumns = [

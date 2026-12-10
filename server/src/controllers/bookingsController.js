@@ -301,6 +301,12 @@ async function createBooking(req, res) {
       }
 
       const location = locRes.rows[0];
+      if (location.category?.toLowerCase() === 'staff lounge' || location.code?.toUpperCase() === 'BAS') {
+        const err = new Error(`${location.name} (${location.code}) is reserved for staff and cannot be booked.`);
+        err.status = 400;
+        err.code = 'ROOM_NOT_BOOKABLE';
+        throw err;
+      }
       if (location.status === 'maintenance') {
         const err = new Error(
           `Cannot book ${location.name} (${location.code}): This facility is currently UNDER MAINTENANCE and cannot be reserved.`

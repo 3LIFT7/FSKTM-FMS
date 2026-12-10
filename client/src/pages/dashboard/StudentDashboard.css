@@ -1,0 +1,209 @@
+.student-dashboard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.student-dashboard .ant-card {
+  border: 1px solid var(--fms-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(21 33 58 / 5%);
+}
+
+.student-dashboard .ant-card-head {
+  min-height: 56px;
+  border-bottom-color: var(--fms-border);
+}
+
+.student-dashboard .ant-statistic-content-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.student-dashboard-hero {
+  border-radius: 12px !important;
+  box-shadow: 0 5px 16px rgb(21 42 97 / 12%) !important;
+}
+
+.student-dashboard-welcome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.student-dashboard-actions {
+  max-width: 100%;
+}
+
+.student-dashboard-actions .ant-space-item {
+  max-width: 100%;
+}
+
+.student-dashboard-actions .ant-space-item > a {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.student-dashboard-actions .ant-btn {
+  min-height: 40px;
+  border-radius: 8px;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.student-dashboard .dashboard-record-column,
+.student-dashboard .dashboard-record-column > .ant-card,
+.student-dashboard .ant-table-wrapper {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.student-dashboard .dashboard-table-mobile {
+  display: none !important;
+}
+
+.student-dashboard .dashboard-table-desktop {
+  display: block !important;
+}
+
+.student-dashboard .student-loan-table .ant-table-content {
+  overflow-x: hidden !important;
+}
+
+.student-dashboard .student-loan-table .ant-table,
+.student-dashboard .student-loan-table table {
+  width: 100% !important;
+  table-layout: fixed !important;
+}
+
+.dashboard-mobile-record {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--fms-border);
+}
+
+.dashboard-mobile-record:first-child {
+  padding-top: 0;
+}
+
+.dashboard-mobile-record:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.dashboard-mobile-record-heading {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboard-mobile-record-title {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-mobile-record-heading .ant-tag {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.dashboard-mobile-record-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.dashboard-mobile-record-details > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-mobile-record-details > div > span:first-child {
+  color: var(--fms-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dashboard-mobile-record-action {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.dashboard-mobile-record-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.dashboard-mobile-record-tags .ant-tag {
+  margin: 0;
+}
+
+@media (max-width: 1279px) {
+  .student-dashboard .dashboard-record-column {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 767px) {
+  .student-dashboard {
+    gap: 16px;
+  }
+
+  .student-dashboard-hero .ant-card-body {
+    padding: 16px !important;
+  }
+
+  .student-dashboard-actions {
+    display: flex;
+    width: 100%;
+    gap: 8px !important;
+  }
+
+  .student-dashboard-actions .ant-space-item,
+  .student-dashboard-actions .ant-space-item > a,
+  .student-dashboard-actions .ant-btn {
+    width: 100%;
+  }
+
+  .student-dashboard-actions .ant-space-item > a {
+    display: flex;
+  }
+
+  .student-dashboard .dashboard-table-desktop {
+    display: none !important;
+  }
+
+  .student-dashboard .dashboard-table-mobile {
+    display: block !important;
+  }
+
+  .student-dashboard .ant-card-head {
+    padding-inline: 16px;
+  }
+
+  .student-dashboard .ant-card-body {
+    padding: 16px;
+  }
+}
+
+@media (min-width: 768px) {
+  .dashboard-mobile-record-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-dashboard-actions .ant-btn {
+    transition: none;
+  }
+}

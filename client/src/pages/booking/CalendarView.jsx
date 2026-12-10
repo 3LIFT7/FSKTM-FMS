@@ -86,7 +86,7 @@ export default function CalendarView() {
   }, [locations]);
 
   const activeLocations = useMemo(() => {
-    return locations.filter(l => l.status !== 'maintenance');
+    return locations.filter(l => l.status !== 'maintenance' && l.category?.toLowerCase() !== 'staff lounge');
   }, [locations]);
 
   // Filter bookings based on selected floor, location, and non-cancelled status
