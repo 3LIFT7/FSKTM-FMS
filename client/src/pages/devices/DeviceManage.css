@@ -1,0 +1,299 @@
+/* Scoped responsive & dark-mode contrast styles for /devices/manage */
+
+.device-tab-label-short {
+  display: none;
+}
+
+.device-tab-label-full {
+  display: inline;
+}
+
+.device-loan-link {
+  color: #1E3A8A;
+  cursor: pointer;
+}
+
+.device-loan-link:hover {
+  text-decoration: underline;
+}
+
+.device-asset-name {
+  font-size: 13px;
+  color: #1E293B;
+  display: block;
+}
+
+.device-timeline-out {
+  color: #2563EB;
+}
+
+.device-timeline-returned {
+  color: #059669;
+}
+
+.device-borrower-email {
+  font-size: 11px;
+  color: #94A3B8;
+}
+
+/* Inventory row thumbnails, pills & History action button */
+.device-asset-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+
+.device-asset-thumb-placeholder {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  color: #64748B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.device-asset-sn {
+  font-size: 11px;
+  color: #64748B;
+  font-family: monospace;
+}
+
+.device-pill {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+
+.device-pill--barcode {
+  color: #0369A1;
+  background: #E0F2FE;
+  font-family: monospace;
+  padding: 1px 5px;
+}
+
+.device-pill--accessories {
+  color: #1E40AF;
+  background: #DBEAFE;
+}
+
+.device-pill--loans {
+  color: #065F46;
+  background: #D1FAE5;
+}
+
+.device-pill--rating {
+  color: #92400E;
+  background: #FEF3C7;
+  font-weight: 700;
+}
+
+.device-history-btn {
+  color: #1E3A8A !important;
+  border-color: #BFDBFE !important;
+  background: #EFF6FF !important;
+  font-weight: 600 !important;
+}
+
+/* Dark-mode contrast polish */
+:root.staff-portal-dark .device-asset-thumb,
+.dark .device-asset-thumb {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:root.staff-portal-dark .device-asset-thumb-placeholder,
+.dark .device-asset-thumb-placeholder {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #94A3B8;
+}
+
+:root.staff-portal-dark .device-asset-sn,
+.dark .device-asset-sn {
+  color: #94A3B8;
+}
+
+:root.staff-portal-dark .device-pill--barcode,
+.dark .device-pill--barcode {
+  color: #7DD3FC;
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+:root.staff-portal-dark .device-pill--accessories,
+.dark .device-pill--accessories {
+  color: #BFDBFE;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(147, 197, 253, 0.28);
+}
+
+:root.staff-portal-dark .device-pill--loans,
+.dark .device-pill--loans {
+  color: #6EE7B7;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+}
+
+:root.staff-portal-dark .device-pill--rating,
+.dark .device-pill--rating {
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+:root.staff-portal-dark .device-history-btn,
+.dark .device-history-btn {
+  color: #93C5FD !important;
+  border-color: rgba(96, 165, 250, 0.35) !important;
+  background: rgba(59, 130, 246, 0.14) !important;
+}
+
+:root.staff-portal-dark .device-history-btn:hover,
+.dark .device-history-btn:hover {
+  color: #DBEAFE !important;
+  border-color: rgba(147, 197, 253, 0.55) !important;
+  background: rgba(59, 130, 246, 0.24) !important;
+}
+
+:root.staff-portal-dark .device-manage-card .ant-tag-blue,
+.dark .device-manage-card .ant-tag-blue {
+  color: #93C5FD !important;
+  background: rgba(59, 130, 246, 0.14) !important;
+  border-color: rgba(96, 165, 250, 0.3) !important;
+}
+
+:root.staff-portal-dark .device-manage-card .ant-tag-success,
+.dark .device-manage-card .ant-tag-success {
+  color: #6EE7B7 !important;
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(52, 211, 153, 0.3) !important;
+}
+
+:root.staff-portal-dark .device-loan-link,
+.dark .device-loan-link {
+  color: #93C5FD !important;
+}
+
+:root.staff-portal-dark .device-loan-link:hover,
+.dark .device-loan-link:hover {
+  color: #BFDBFE !important;
+}
+
+:root.staff-portal-dark .device-accessory-tag,
+.dark .device-accessory-tag {
+  color: #BFDBFE !important;
+  background: rgba(59, 130, 246, 0.16) !important;
+  border-color: rgba(147, 197, 253, 0.34) !important;
+}
+
+:root.staff-portal-dark .device-asset-name,
+.dark .device-asset-name {
+  color: #F1F5F9 !important;
+}
+
+:root.staff-portal-dark .device-timeline-out,
+.dark .device-timeline-out {
+  color: #60A5FA !important;
+}
+
+:root.staff-portal-dark .device-timeline-returned,
+.dark .device-timeline-returned {
+  color: #34D399 !important;
+}
+
+/* Phone viewport (< 640px) fixes */
+@media (max-width: 639px) {
+  .device-manage-page {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .device-manage-card .ant-card-body {
+    padding: 14px;
+  }
+
+  /* Compact single-row tab bar with zero clipping */
+  .device-tab-label-full {
+    display: none;
+  }
+
+  .device-tab-label-short {
+    display: inline;
+  }
+
+  .device-manage-tabs .ant-tabs-nav-wrap {
+    overflow: hidden !important;
+  }
+
+  .device-manage-tabs .ant-tabs-nav-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 4px;
+    transform: none !important;
+  }
+
+  .device-manage-tabs .ant-tabs-tab {
+    justify-content: center;
+    margin: 0 !important;
+    padding: 10px 4px !important;
+    font-size: 12.5px !important;
+    white-space: nowrap;
+  }
+
+  .device-manage-tabs .ant-tabs-tab .anticon {
+    margin-right: 4px !important;
+    font-size: 12px;
+  }
+
+  .device-manage-tabs .ant-tabs-nav-operations {
+    display: none !important;
+  }
+
+  .device-manage-tabs .ant-tabs-ink-bar {
+    display: none !important;
+  }
+
+  .device-manage-tabs .ant-tabs-tab-active {
+    border-bottom: 2px solid #2563EB;
+  }
+
+  :root.staff-portal-dark .device-manage-tabs .ant-tabs-tab-active,
+  .dark .device-manage-tabs .ant-tabs-tab-active {
+    border-bottom-color: #60A5FA;
+  }
+
+  /* Stacked single-column loan cards with clean spacing */
+  .device-manage-loans-table .mobile-table-row {
+    padding: 14px 0;
+  }
+
+  .device-manage-loans-table .mobile-table-meta {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .device-manage-loans-table .mobile-table-meta > div {
+    min-width: 0;
+  }
+
+  .device-borrower-email {
+    font-size: 12px;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .device-manage-loans-table .mobile-table-label {
+    margin-bottom: 2px;
+  }
+}

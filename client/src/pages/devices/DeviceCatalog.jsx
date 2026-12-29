@@ -1,18 +1,13 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Row, Col, Input, Select, Button, Tag, Typography, Empty, Spin } from 'antd';
-import {
-  LaptopOutlined,
-  SearchOutlined,
-  AppstoreAddOutlined,
-  EnvironmentOutlined,
-  HistoryOutlined,
-  StarFilled,
-} from '@ant-design/icons';
+import { useState, useEffect, useMemo } from 'react';
+import { Card, Row, Col, Input, Select, Button, Tag, Typography, Empty } from 'antd';
+import { LaptopOutlined, SearchOutlined, AppstoreAddOutlined, EnvironmentOutlined, HistoryOutlined, StarFilled, DownOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import BorrowDeviceModal from './BorrowDeviceModal';
 import DeviceDetailModal from '../../components/DeviceDetailModal';
 import StatusTag from '../../components/StatusTag';
 import PageHeader from '../../components/PageHeader';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { Skeleton, SkeletonImage } from '../../components/ui/skeleton';
 
 const { Text, Paragraph } = Typography;
 
@@ -27,6 +22,12 @@ export default function DeviceCatalog() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedDeviceForLoan, setSelectedDeviceForLoan] = useState(null);
   const [viewingDeviceHistory, setViewingDeviceHistory] = useState(null);
+  const [expandedAccessories, setExpandedAccessories] = useState({});
+  const showSkeleton = useDelayedLoading(loading);
+
+  const toggleAccessories = (deviceId) => {
+    setExpandedAccessories((prev) => ({ ...prev, [deviceId]: !prev[deviceId] }));
+  };
 
   useEffect(() => {
     fetchDevices();
@@ -76,26 +77,26 @@ export default function DeviceCatalog() {
   }, [devices, categoryFilter, statusFilter, search, isStaff]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="student-portal-page student-portal-devices">
       <PageHeader
         title="Hardware & Equipment Catalog"
-        subtitle="Borrow VR headsets, mobile testing devices, microcontrollers, media gear, and lab equipment for academic projects."
+        subtitle="Borrow VR headsets, mobile testing gear, microcontrollers, and lab equipment for academic projects"
       />
 
       {/* Filter Row */}
-      <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <Row gutter={[16, 16]} align="middle">
-          <Col xs={24} md={10}>
+      <Card bordered={false} className="device-filter-card">
+        <Row gutter={[16, 16]} align="middle" className="device-filter-row">
+          <Col xs={24} md={10} className="device-filter-col device-filter-search-col">
             <Input
-              prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
-              placeholder="Search by device model, serial number, specs, or accessories..."
+              prefix={<SearchOutlined style={{ color: '#6B7487' }} />}
+              placeholder="Search devices"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               allowClear
             />
           </Col>
 
-          <Col xs={12} md={7}>
+          <Col xs={12} md={7} className="device-filter-col">
             <Select
               style={{ width: '100%' }}
               value={categoryFilter}
@@ -104,7 +105,7 @@ export default function DeviceCatalog() {
             />
           </Col>
 
-          <Col xs={12} md={7}>
+          <Col xs={12} md={7} className="device-filter-col">
             <Select
               style={{ width: '100%' }}
               value={statusFilter}
@@ -121,33 +122,44 @@ export default function DeviceCatalog() {
       </Card>
 
       {/* Device Cards Grid */}
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px 0' }}>
-          <Spin size="large" />
-        </div>
-      ) : filteredDevices.length === 0 ? (
-        <Card bordered={false} style={{ borderRadius: 16 }}>
+      {loading ? (showSkeleton ? (
+        <Row gutter={[20, 20]} className="device-catalog-grid" aria-busy="true" aria-label="Loading devices">
+          {Array.from({ length: 8 }, (_, index) => (
+            <Col xs={24} sm={12} lg={8} xl={6} key={index} className="device-catalog-col">
+              <Card bordered={false} style={{ height: '100%' }}>
+                <SkeletonImage style={{ minHeight: 148, marginBottom: 16 }} />
+                <Skeleton className="fms-skeleton-title" style={{ width: '70%', marginBottom: 10 }} />
+                <Skeleton className="fms-skeleton-line" style={{ width: '44%', marginBottom: 12 }} />
+                <Skeleton className="fms-skeleton-line" style={{ width: '92%', marginBottom: 8 }} />
+                <Skeleton className="fms-skeleton-line" style={{ width: '78%', marginBottom: 24 }} />
+                <Skeleton className="fms-skeleton-button" style={{ width: '100%' }} />
+              </Card>
+            </Col>
+          ))}
+        </Row>
+      ) : <div style={{ minHeight: 280 }} aria-busy="true" />) : filteredDevices.length === 0 ? (
+        <Card bordered={false}>
           <Empty description="No hardware equipment found matching your filter criteria" />
         </Card>
       ) : (
-        <Row gutter={[20, 20]}>
+        <Row gutter={[20, 20]} className="device-catalog-grid">
           {filteredDevices.map(d => {
             const isAvailable = d.status === 'available';
             const isFixedInLab = !d.is_loanable || Boolean(d.location_id);
             const isDisabledForStudent = isStudent && isFixedInLab;
             const canBorrow = isAvailable && !isDisabledForStudent;
             const accessories = Array.isArray(d.accessories) ? d.accessories : [];
+            const isAccExpanded = Boolean(expandedAccessories[d.device_id]);
             const loanCount = Number(d.loan_count || 0);
             return (
-              <Col xs={24} sm={12} lg={8} xl={6} key={d.device_id}>
+              <Col xs={24} sm={12} lg={8} xl={6} key={d.device_id} className="device-catalog-col">
                 <Card
                   hoverable
+                  className="device-catalog-card"
                   style={{
-                    borderRadius: 16,
                     height: '100%',
                     display: 'flex',
                     flexDirection: 'column',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
                   }}
                   bodyStyle={{
                     display: 'flex',
@@ -156,83 +168,92 @@ export default function DeviceCatalog() {
                     padding: 20,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                    {d.image_url ? (
-                      <img
-                        src={d.image_url}
-                        alt={d.name}
-                        referrerPolicy="no-referrer"
-                        style={{
-                          width: 56,
-                          height: 56,
-                          objectFit: 'cover',
-                          borderRadius: 12,
-                          border: '1px solid #E2E8F0',
-                          boxShadow: '0 2px 6px rgba(0,0,0,0.06)'
-                        }}
-                        onError={(e) => {
-                          e.target.style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: 12,
-                          background: '#EFF6FF',
-                          color: '#1E3A8A',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: 22,
-                        }}
-                      >
-                        <LaptopOutlined />
+                  <div className="device-card-header">
+                    <div className="device-card-media">
+                      {d.image_url ? (
+                        <img
+                          src={d.image_url}
+                          alt={d.name}
+                          referrerPolicy="no-referrer"
+                          className="device-card-thumb"
+                          onError={(e) => {
+                            e.target.style.display = 'none';
+                          }}
+                        />
+                      ) : (
+                        <div className="device-card-icon-box">
+                          <LaptopOutlined />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="device-card-title-inline">
+                      <Text strong className="device-card-title">
+                        {d.name}
+                      </Text>
+                      <div className="device-card-sn">
+                        SN: {d.serial_number}
                       </div>
-                    )}
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                    </div>
+
+                    <div className="device-card-status">
                       <StatusTag status={d.status} />
                       {isStaff && d.avg_rating && (
-                        <Tag color="gold" style={{ margin: 0, fontWeight: 700, fontSize: 11, borderRadius: 6 }}>
-                          <StarFilled style={{ color: '#F59E0B', marginRight: 3 }} />
+                        <Tag className="device-card-rating">
+                          <StarFilled style={{ color: '#D97706', marginRight: 3 }} />
                           {d.avg_rating} ({d.rating_count})
                         </Tag>
                       )}
                     </div>
                   </div>
 
-                  <Text strong style={{ fontSize: 15, color: '#0F172A', lineHeight: 1.3 }}>
-                    {d.name}
-                  </Text>
-                  <div style={{ fontSize: 11, color: '#94A3B8', fontFamily: 'monospace', margin: '4px 0 8px 0' }}>
-                    SN: {d.serial_number}
+                  <div className="device-card-title-stacked">
+                    <Text strong className="device-card-title">
+                      {d.name}
+                    </Text>
+                    <div className="device-card-sn">
+                      SN: {d.serial_number}
+                    </div>
                   </div>
 
                   {d.specs && (
                     <Paragraph
                       type="secondary"
                       ellipsis={{ rows: 2 }}
-                      style={{ fontSize: 12, margin: '4px 0 10px 0' }}
+                      className="device-card-specs"
                     >
                       {d.specs}
                     </Paragraph>
                   )}
 
                   {accessories.length > 0 && (
-                    <div style={{ marginBottom: 12 }}>
-                      <div style={{ fontSize: 11, fontWeight: 600, color: '#475569', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <AppstoreAddOutlined style={{ color: '#2563EB' }} />
-                        <span>Optional Accessories ({accessories.length}):</span>
+                    <div className="device-card-accessories">
+                      <button
+                        type="button"
+                        className="device-accessories-toggle"
+                        aria-expanded={isAccExpanded}
+                        onClick={() => toggleAccessories(d.device_id)}
+                      >
+                        <span className="device-accessories-toggle__label">
+                          <AppstoreAddOutlined className="device-accessories-icon" />
+                          <span>Optional accessories ({accessories.length})</span>
+                        </span>
+                        <DownOutlined className={`device-accessories-chevron${isAccExpanded ? ' is-open' : ''}`} />
+                      </button>
+
+                      <div className="device-accessories-heading-desktop">
+                        <AppstoreAddOutlined className="device-accessories-icon" />
+                        <span>Optional accessories ({accessories.length})</span>
                       </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                        {accessories.slice(0, 3).map((acc) => (
-                          <Tag key={acc} color="geekblue" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px', borderRadius: 4 }}>
+
+                      <div className={`device-accessories-chips${isAccExpanded ? ' is-expanded' : ''}`}>
+                        {(isAccExpanded ? accessories : accessories.slice(0, 3)).map((acc) => (
+                          <Tag key={acc} className="device-accessory-tag">
                             {acc}
                           </Tag>
                         ))}
-                        {accessories.length > 3 && (
-                          <Tag style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px', borderRadius: 4 }}>
+                        {!isAccExpanded && accessories.length > 3 && (
+                          <Tag className="device-accessory-tag is-more">
                             +{accessories.length - 3} more
                           </Tag>
                         )}
@@ -240,25 +261,26 @@ export default function DeviceCatalog() {
                     </div>
                   )}
 
-                  <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid #F1F5F9' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 6, flexWrap: 'wrap' }}>
-                      <Tag color="blue" style={{ margin: 0 }}>{d.category || 'General Pool'}</Tag>
+                  <div className="device-card-footer">
+                    <div className="device-card-meta">
+                      <Tag className="device-card-category">{d.category || 'General Pool'}</Tag>
                       {isFixedInLab ? (
-                        <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>
-                          <EnvironmentOutlined style={{ marginRight: 3 }} />
-                          Fixed in Lab: {d.location_name || 'Assigned Room'}
-                        </Tag>
+                        <Text type="secondary" className="device-card-pool">
+                          <EnvironmentOutlined style={{ marginRight: 4 }} />
+                          {d.location_name || 'Assigned Room'}
+                        </Text>
                       ) : (
-                        <Text type="secondary" style={{ fontSize: 11 }}>
-                          Portable Pool
+                        <Text type="secondary" className="device-card-pool">
+                          Portable pool
                         </Text>
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div className="device-card-actions">
                       {isStaff && (
                         <Button
                           icon={<HistoryOutlined />}
+                          className="device-card-action-btn"
                           onClick={() => setViewingDeviceHistory(d)}
                           title="View Device Borrowing History & Specs"
                         >
@@ -267,7 +289,7 @@ export default function DeviceCatalog() {
                       )}
                       <Button
                         type="primary"
-                        style={{ flex: 1, fontWeight: 600 }}
+                        className="device-card-action-btn is-primary"
                         disabled={!canBorrow}
                         onClick={() => setSelectedDeviceForLoan(d)}
                       >

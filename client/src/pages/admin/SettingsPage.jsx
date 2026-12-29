@@ -1,14 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import { Card, Form, InputNumber, Switch, Button, Alert, Typography, message, Space, Row, Col } from 'antd';
-import { SettingOutlined, SaveOutlined } from '@ant-design/icons';
+import { useState, useEffect } from 'react';
+import { Card, Form, InputNumber, Switch, Button, Typography, message, Row, Col } from 'antd';
+import { SaveOutlined } from '@ant-design/icons';
 import PageHeader from '../../components/PageHeader';
-import TimeWheelPicker from '../../components/TimeWheelPicker';
+import ReuiTimeField from '../../components/ReuiTimeField';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { Skeleton, SkeletonPageHeader } from '../../components/ui/skeleton';
 
 const { Text, Paragraph } = Typography;
 
 export default function SettingsPage() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -67,23 +70,28 @@ export default function SettingsPage() {
     }
   }
 
+  if (loading && showSkeleton) {
+    return <div className="fms-skeleton-settings-page" aria-busy="true" aria-label="Loading settings"><SkeletonPageHeader /><div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><Skeleton style={{ height: 38 }} /><Skeleton style={{ height: 38 }} /><Skeleton style={{ height: 38 }} /><Skeleton style={{ width: 96, height: 36 }} /></div></div>;
+  }
+  if (loading) return <div className="fms-loading-reserved-space" aria-busy="true" />;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 800 }}>
       <PageHeader
         title="Faculty System Configuration"
-        subtitle="Manage facility operational hours, maximum reservation limits, and equipment checkout approval policies."
+        subtitle="Manage facility operational hours, reservation limits, and equipment checkout policies"
       />
 
-      <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <Card bordered={false}>
         <Form
           form={form}
           layout="vertical"
           onFinish={handleFinish}
           requiredMark="optional"
         >
-          <div style={{ marginBottom: 24, padding: '16px', background: '#F8FAFC', borderRadius: 12, border: '1px solid #E2E8F0' }}>
+          <div style={{ marginBottom: 24, padding: 16, background: 'var(--staff-surface-subtle, #F8FAFC)', borderRadius: 8, border: '1px solid var(--staff-border, rgba(15, 23, 42, 0.08))' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-              <div style={{ minWidth: 200, flex: 1 }}>
+              <div style={{ minWidth: 0, flex: '1 1 200px' }}>
                 <Text strong style={{ fontSize: 14 }}>
                   Equipment Loans Require Technician Approval
                 </Text>
@@ -101,20 +109,18 @@ export default function SettingsPage() {
             <Col xs={24} sm={12}>
               <Form.Item
                 name="operating_hours_start"
-                label="Daily Facility Opening Time"
                 rules={[{ required: true }]}
               >
-                <TimeWheelPicker />
+                <ReuiTimeField label="Daily Facility Opening Time" />
               </Form.Item>
             </Col>
 
             <Col xs={24} sm={12}>
               <Form.Item
                 name="operating_hours_end"
-                label="Daily Facility Closing Time"
                 rules={[{ required: true }]}
               >
-                <TimeWheelPicker />
+                <ReuiTimeField label="Daily Facility Closing Time" />
               </Form.Item>
             </Col>
           </Row>
@@ -133,6 +139,7 @@ export default function SettingsPage() {
               type="primary"
               htmlType="submit"
               size="large"
+              className="w-full sm:w-auto"
               icon={<SaveOutlined />}
               loading={saving}
               style={{ fontWeight: 600 }}

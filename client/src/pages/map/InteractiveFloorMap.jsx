@@ -17,18 +17,66 @@ import RoomDetailModal from './RoomDetailModal';
 import BookRoomModal from '../booking/BookRoomModal';
 import StatusTag from '../../components/StatusTag';
 import PageHeader from '../../components/PageHeader';
+import TimeWheelPicker from '../../components/TimeWheelPicker';
 import { DATE_FORMAT, TIME_FORMAT } from '../../utils/date';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { Skeleton, SkeletonImage, SkeletonPageHeader } from '../../components/ui/skeleton';
 
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
 
-// 30-minute time slots for the availability checker (08:00 – 20:00)
-const MAP_TIME_SLOTS = Array.from({ length: 25 }, (_, i) => {
-  const totalMins = 8 * 60 + i * 30;
-  const h = String(Math.floor(totalMins / 60)).padStart(2, '0');
-  const m = String(totalMins % 60).padStart(2, '0');
-  return `${h}:${m}`;
-});
+const TIME_24H_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function formatMapTime(value) {
+  if (!TIME_24H_REGEX.test(value || '')) return '08:00 AM';
+  const [hours, minutes] = value.split(':').map(Number);
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const hour12 = hours % 12 || 12;
+  return `${String(hour12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
+}
+
+function MapTimeWheelField({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const validValue = TIME_24H_REGEX.test(value || '') ? value : '08:00';
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      trigger="click"
+      placement="bottomRight"
+      overlayClassName="qr-time-picker-popover"
+      content={
+        <div className="qr-time-picker-panel">
+          <div className="qr-time-picker-panel__header">
+            <span className="qr-time-picker-panel__preview">{formatMapTime(validValue)}</span>
+            <Button type="primary" size="small" onClick={() => setOpen(false)}>
+              Done
+            </Button>
+          </div>
+          <TimeWheelPicker
+            id="map-availability-time-wheel"
+            value={validValue}
+            onChange={(next) => {
+              if (TIME_24H_REGEX.test(next || '')) onChange?.(next);
+            }}
+          />
+        </div>
+      }
+    >
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label="Select availability check time"
+        className={`qr-time-field-trigger map-time-trigger${open ? ' is-open' : ''}`}
+      >
+        <span className="qr-time-field-trigger__text">{formatMapTime(validValue)}</span>
+        <ClockCircleOutlined className="qr-time-field-trigger__icon" />
+      </button>
+    </Popover>
+  );
+}
 
 export default function InteractiveFloorMap({ onBookRoom }) {
   const screens = useBreakpoint();
@@ -38,6 +86,7 @@ export default function InteractiveFloorMap({ onBookRoom }) {
   const [locations, setLocations] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [selectedLocationId, setSelectedLocationId] = useState(null);
 
   // Time-slot availability filter (custom date and time string HH:mm)
@@ -135,48 +184,40 @@ export default function InteractiveFloorMap({ onBookRoom }) {
     const isBooked = Boolean(activeBooking);
     const isPending = activeBooking?.status === 'pending';
 
-    let borderStyle = '1px solid #BBF7D0';
-    let bgStyle = '#F0FDF4';
-    let titleColor = '#166534';
+    let statusClass = 'is-available';
     let status = 'Available';
 
     if (isMaintenance) {
-      borderStyle = '2px dashed #F59E0B';
-      bgStyle = '#FFFBEB';
-      titleColor = '#92400E';
+      statusClass = 'is-maintenance';
       status = 'Maintenance';
     } else if (isBooked) {
       if (isPending) {
-        borderStyle = '1px dashed #FCD34D';
-        bgStyle = '#FEFCE8';
-        titleColor = '#854D0E';
+        statusClass = 'is-pending';
         status = 'In Progress';
       } else {
-        borderStyle = '1px solid #93C5FD';
-        bgStyle = '#EFF6FF';
-        titleColor = '#1E40AF';
+        statusClass = 'is-booked';
         status = 'Booked';
       }
     }
 
     const hoverDetails = (
-      <div style={{ width: 250 }}>
-        <div style={{ fontWeight: 700, color: '#0F172A', marginBottom: 6 }}>{roomDef.name}</div>
-        <div style={{ fontSize: 12, color: '#64748B', marginBottom: 10 }}>
+      <div className="map-room-popover" style={{ width: 250 }}>
+        <div className="map-room-popover__title">{roomDef.name}</div>
+        <div className="map-room-popover__meta">
           {roomDef.code} · {backendLoc?.capacity || roomDef.capacity || 30} seats
         </div>
-        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Upcoming bookings</div>
+        <div className="map-room-popover__heading">Upcoming bookings</div>
         {roomBookings.length ? roomBookings.map(booking => (
-          <div key={booking.booking_id} style={{ fontSize: 12, padding: '6px 0', borderTop: '1px solid #E2E8F0' }}>
+          <div key={booking.booking_id} className="map-room-popover__item">
             <div style={{ fontWeight: 600 }}>{dayjs(booking.start_time).format('ddd, D MMM')}</div>
-            <div style={{ color: '#475569' }}>{dayjs(booking.start_time).format('HH:mm')}–{dayjs(booking.end_time).format('HH:mm')} · Approved</div>
+            <div className="map-room-popover__item-time">{dayjs(booking.start_time).format('HH:mm')}–{dayjs(booking.end_time).format('HH:mm')} · Approved</div>
           </div>
-        )) : <div style={{ fontSize: 12, color: '#64748B' }}>No upcoming bookings</div>}
+        )) : <div className="map-room-popover__empty">No upcoming bookings</div>}
       </div>
     );
 
     return (
-      <Popover content={hoverDetails} title={null} trigger="hover" placement="top" mouseEnterDelay={0.25}>
+      <Popover content={hoverDetails} title={null} trigger={isPhone ? [] : 'hover'} placement="top" mouseEnterDelay={0.25}>
       <div
         key={roomDef.code}
         onClick={() => {
@@ -184,51 +225,53 @@ export default function InteractiveFloorMap({ onBookRoom }) {
             setSelectedLocationId(backendLoc.location_id);
           }
         }}
-        style={{
-          border: borderStyle,
-          background: bgStyle,
-          borderRadius: 12,
-          padding: '12px 14px',
-          cursor: backendLoc ? 'pointer' : 'default',
-          transition: 'all 0.2s ease',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          minHeight: 100,
-          boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-        }}
-        className={`hover:scale-[1.02] hover:shadow-md ${extraClass}`}
+        className={`student-map-room ${statusClass} ${backendLoc ? 'is-clickable' : ''} ${extraClass}`}
       >
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, marginBottom: 4 }}>
-            <span style={{ fontWeight: 800, fontSize: 13, color: titleColor }}>
+        <div className="student-map-room__body">
+          <div className="student-map-room__head">
+            <span className="student-map-room__code">
               {roomDef.code}
             </span>
-            <StatusTag status={status} />
+            <span className="student-map-room__status-desktop">
+              <StatusTag status={status} />
+            </span>
           </div>
 
-          <div style={{ fontSize: 11, color: '#334155', fontWeight: 600, lineHeight: 1.3 }}>
+          <div className="student-map-room__name">
             {roomDef.name}
           </div>
 
           {activeBooking && (
-            <div style={{ fontSize: 10, color: '#2563EB', marginTop: 4, fontStyle: 'italic' }}>
+            <div className="student-map-room__booking">
               {activeBooking.purpose?.slice(0, 24)}...
             </div>
           )}
 
           {roomDef.pic && (
-            <div style={{ fontSize: 10, color: '#475569', marginTop: 6, background: '#F8FAFC', padding: '2px 6px', borderRadius: 6, border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ fontWeight: 700, color: '#1E293B' }}>PIC:</span>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomDef.pic}</span>
+            <div className="student-map-room__pic">
+              <span className="student-map-room__pic-label">PIC</span>
+              <span className="student-map-room__pic-name">{roomDef.pic}</span>
             </div>
+          )}
+
+          <div className="student-map-room__seats-mobile">
+            {backendLoc?.capacity || roomDef.capacity || 30} seats
+          </div>
+        </div>
+
+        <div className="student-map-room__mobile-right">
+          <StatusTag status={status} />
+          {backendLoc && (
+            <span className="student-map-room__details-link">
+              Details &rarr;
+            </span>
           )}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, fontSize: 10, color: '#64748B' }}>
+        <div className="student-map-room__footer">
           <span>{backendLoc?.capacity || roomDef.capacity || 30} seats</span>
           {backendLoc && (
-            <span style={{ color: '#1E3A8A', fontWeight: 700 }}>
+            <span className="student-map-room__details-link">
               Details &rarr;
             </span>
           )}
@@ -238,23 +281,28 @@ export default function InteractiveFloorMap({ onBookRoom }) {
     );
   };
 
+  if (loading && showSkeleton) {
+    return <div className="fms-skeleton-map-page" aria-busy="true" aria-label="Loading floor map"><SkeletonPageHeader /><div className="fms-skeleton-dashboard-panels"><div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><SkeletonImage style={{ minHeight: 380 }} /></div><div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><Skeleton style={{ height: 36, marginBottom: 12 }} /><SkeletonImage style={{ minHeight: 250 }} /><Skeleton style={{ width: '86%', height: 12, marginTop: 12 }} /></div></div></div>;
+  }
+  if (loading) return <div className="fms-loading-reserved-space" aria-busy="true" />;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="student-portal-page student-portal-map">
       <PageHeader
-        title="Interactive Floor Map & Facility Availability"
-        subtitle="Architectural kiosk map of FSKTM featuring 4 floor plans with live room availability and maintenance indicators."
+        title="Floor Map & Facility Availability"
+        subtitle="Architectural map of FSKTM with live room availability and maintenance status"
       />
 
       {/* Control Panel: Building & Time Switcher */}
-      <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <Row gutter={[16, 16]} align="middle" justify="space-between">
-          <Col xs={24} xl={16} lg={15}>
+      <Card bordered={false} className="map-control-card">
+        <Row gutter={[16, 16]} align="middle" justify="space-between" className="map-control-row">
+          <Col xs={24} xl={16} lg={15} className="map-control-col">
             {/* Select Building */}
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#64748B', marginBottom: 6 }}>
-                Select Building:
+              <div className="map-filter-label">
+                Building
               </div>
-              <div style={{ overflowX: 'auto', paddingBottom: 2 }}>
+              <div className="map-segmented-scroll">
                 <Segmented
                   size={isPhone ? 'small' : 'middle'}
                   value={selectedBuilding}
@@ -277,11 +325,11 @@ export default function InteractiveFloorMap({ onBookRoom }) {
 
             {/* Floor Selection (when FSKTM building is selected) */}
             {isFsktmFloor && (
-              <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#64748B', marginBottom: 6 }}>
-                  Select Floor Level:
+              <div className="map-floor-group">
+                <div className="map-filter-label">
+                  Floor level
                 </div>
-                <div style={{ overflowX: 'auto', paddingBottom: 2 }}>
+                <div className="map-segmented-scroll">
                   <Segmented
                     size={isPhone ? 'small' : 'middle'}
                     value={currentFloor}
@@ -301,60 +349,58 @@ export default function InteractiveFloorMap({ onBookRoom }) {
             )}
           </Col>
 
-          <Col xs={24} xl={7} lg={8}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#64748B', marginBottom: 6 }}>
-              Evaluate Room Availability At:
+          <Col xs={24} xl={7} lg={8} className="map-control-col">
+            <div className="map-filter-label">
+              Check availability at
             </div>
-            <Space wrap>
+            <div className="map-datetime-grid">
               <DatePicker
                 value={customDate}
                 onChange={(val) => setCustomDate(val || dayjs())}
                 format={DATE_FORMAT}
                 allowClear={false}
+                className="map-date-picker"
               />
-              <Select
+              <MapTimeWheelField
                 value={customTimeStr}
                 onChange={(val) => setCustomTimeStr(val)}
-                style={{ width: 110 }}
-                showSearch
-                options={MAP_TIME_SLOTS.map(t => ({ value: t, label: t }))}
-                popupMatchSelectWidth={false}
               />
-            </Space>
+            </div>
           </Col>
         </Row>
       </Card>
 
       {/* Status Legend */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '0 4px' }}>
-        <Text strong style={{ fontSize: 12, color: '#475569' }}>Status Legend:</Text>
-        <Space size="middle" wrap>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#16A34A', display: 'inline-block' }} />
-            <Text style={{ fontSize: 12 }}>Available</Text>
+      <div className="map-status-legend">
+        <Text strong className="map-status-legend__title">Status Legend:</Text>
+        <div className="map-status-legend__items">
+          <div className="map-status-legend__item">
+            <span className="map-legend-dot is-available" />
+            <Text className="map-status-legend__text">Available</Text>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#2563EB', display: 'inline-block' }} />
-            <Text style={{ fontSize: 12 }}>Booked / In Session</Text>
+          <div className="map-status-legend__item">
+            <span className="map-legend-dot is-booked" />
+            <Text className="map-status-legend__text">Booked / In Session</Text>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#F59E0B', display: 'inline-block' }} />
-            <Text style={{ fontSize: 12 }}>Under Maintenance</Text>
+          <div className="map-status-legend__item">
+            <span className="map-legend-dot is-maintenance" />
+            <Text className="map-status-legend__text">Under Maintenance</Text>
           </div>
-        </Space>
+        </div>
       </div>
 
       {/* Main Architectural Floor Plan Visualizer */}
       <Card
+        className="map-visualizer-card"
         title={
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <Space>
               <CompassOutlined style={{ color: '#1E3A8A' }} />
-              <span style={{ fontWeight: 800 }}>
+              <span className="map-visualizer-title">
                 {isFsktmFloor ? `FSKTM ${floorPlan.name.toUpperCase()} MAP` : `${floorPlan.name.toUpperCase()} MAP`}
               </span>
             </Space>
-            <Tag color="blue">{floorPlan.label}</Tag>
+            <Tag color="blue" style={{ margin: 0 }}>{floorPlan.label}</Tag>
           </div>
         }
         bordered={false}
@@ -362,75 +408,48 @@ export default function InteractiveFloorMap({ onBookRoom }) {
       >
         {/* If building is a single unit (Blok B8, Blok C12, Library) */}
         {floorPlan.isSingleUnit ? (
-          <div
-            style={{
-              background: '#F8FAFC',
-              border: '2px solid #E2E8F0',
-              borderRadius: 16,
-              padding: 20,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16,
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E2E8F0', paddingBottom: 10 }}>
-              <Text strong style={{ color: '#1E293B', fontSize: 15 }}>
+          <div className="student-map-single-unit">
+            <div className="map-wing-header is-single">
+              <Text strong className="map-wing-title is-single">
                 {floorPlan.facilityTitle || `${floorPlan.name} Facilities`}
               </Text>
-              <Tag color="blue" style={{ fontSize: 11, padding: '2px 8px' }}>
+              <Tag color="blue" className="map-wing-badge">
                 {floorPlan.facilityTag || 'Single Unit Facility'}
               </Tag>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                gap: 16,
-              }}
-            >
+            <div className="map-single-unit-grid">
               {floorPlan.allRooms.map((room) => renderRoomBox(room))}
             </div>
 
-            <div style={{ marginTop: 8, paddingTop: 12, borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#64748B', fontWeight: 600 }}>
+            <div className="map-wing-landmarks is-single">
               <span>Restrooms & Facilities Access</span>
               <span>Main Entrance & Circulation</span>
             </div>
           </div>
         ) : (
-          <Row gutter={[16, 16]} align="stretch">
+          <Row gutter={[16, 16]} align="stretch" className="map-wings-row">
             {/* ================= WEST WING ================= */}
             {currentFloor !== 'Ground' && floorPlan.westWing && (
-              <Col xs={24} lg={10}>
-                <div
-                  style={{
-                    height: '100%',
-                    background: '#FFFBEB',
-                    border: '2px dashed #FDE68A',
-                    borderRadius: 16,
-                    padding: 16,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                  }}
-                >
+              <Col xs={24} lg={10} className="map-wing-col">
+                <div className="student-map-wing is-west">
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, borderBottom: '1px solid #FEF3C7', pb: 8 }}>
-                      <Text strong style={{ color: '#92400E', fontSize: 13 }}>
+                    <div className="map-wing-header is-west">
+                      <Text strong className="map-wing-title is-west">
                         {floorPlan.westWing.title || 'West Wing (Tutorial Rooms & Labs)'}
                       </Text>
-                      <Tag color="gold" style={{ fontSize: 10 }}>{floorPlan.westWing.tag || 'Wing A'}</Tag>
+                      <Tag color="gold" className="map-wing-badge">{floorPlan.westWing.tag || 'Wing A'}</Tag>
                     </div>
 
                     {/* West Wing Top Row */}
-                    <div style={{ display: 'grid', gridTemplateColumns: floorPlan.westWing.rowTop.length > 2 ? 'repeat(2, 1fr)' : '1fr', gap: 10, marginBottom: 12 }}>
+                    <div className={`map-wing-rooms-grid${floorPlan.westWing.rowTop.length > 2 ? ' is-two-col' : ' is-one-col'}`} style={{ marginBottom: 12 }}>
                       {floorPlan.westWing.rowTop.map(room => renderRoomBox(room))}
                     </div>
 
                     {/* Corridor Line */}
                     {floorPlan.westWing.rowBottom.length > 0 && (
-                      <div style={{ textAlign: 'center', margin: '8px 0', borderTop: '2px dashed #FCD34D', position: 'relative' }}>
-                        <span style={{ position: 'relative', top: -10, background: '#FEF3C7', padding: '2px 8px', borderRadius: 10, fontSize: 10, fontWeight: 700, color: '#92400E' }}>
+                      <div className="map-corridor-divider is-west">
+                        <span className="map-corridor-pill is-west">
                           West Corridor
                         </span>
                       </div>
@@ -438,13 +457,13 @@ export default function InteractiveFloorMap({ onBookRoom }) {
 
                     {/* West Wing Bottom Row */}
                     {floorPlan.westWing.rowBottom.length > 0 && (
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10 }}>
+                      <div className="map-wing-rooms-grid is-auto">
                         {floorPlan.westWing.rowBottom.map(room => renderRoomBox(room))}
                       </div>
                     )}
                   </div>
 
-                  <div style={{ marginTop: 16, paddingTop: 8, borderTop: '1px solid #FEF3C7', display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#B45309', fontWeight: 600 }}>
+                  <div className="map-wing-landmarks is-west">
                     <span>Restrooms & Water Station</span>
                     <span>Staircase A</span>
                   </div>
@@ -453,94 +472,70 @@ export default function InteractiveFloorMap({ onBookRoom }) {
             )}
 
             {/* ================= CENTRAL CORE (Elevator Lobby & Offices) - FSKTM floors ================= */}
-            <Col xs={24} lg={currentFloor === 'Ground' ? 8 : 4}>
-              <div
-                style={{
-                  height: '100%',
-                  background: '#F1F5F9',
-                  border: '2px solid #E2E8F0',
-                  borderRadius: 16,
-                  padding: 16,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                }}
-              >
-                <div style={{ width: '100%' }}>
-                  <div style={{ fontSize: 10, fontWeight: 800, color: '#94A3B8', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 12 }}>
+            <Col xs={24} lg={currentFloor === 'Ground' ? 8 : 4} className="map-wing-col">
+              <div className="student-map-core">
+                <div className="map-core-inner">
+                  <div className="map-core-eyebrow">
                     CENTRAL CORE
                   </div>
 
                   {/* Lift Box */}
-                  <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: 12, marginBottom: 12 }}>
-                    <div style={{ fontSize: 24, marginBottom: 4 }}>
-                      🛗
+                  <div className="map-lift-card">
+                    <div className="student-map-elevator">
+                      LIFT
                     </div>
-                    <Text strong style={{ fontSize: 12, color: '#334155', display: 'block' }}>
+                    <Text strong className="map-lift-title">
                       ELEVATOR LOBBY
                     </Text>
-                    <Text type="secondary" style={{ fontSize: 10 }}>
+                    <Text type="secondary" className="map-lift-sub">
                       Core Lifts 1 & 2
                     </Text>
                   </div>
 
-                  <div style={{ width: 10, height: 40, background: '#CBD5E1', borderRadius: 99, margin: '8px auto' }} />
+                  <div className="map-core-connector" />
 
                   {/* Office Suite area */}
-                  <div style={{ background: '#E2E8F0', borderRadius: 12, padding: 12, marginTop: 8 }}>
-                    <BankOutlined style={{ fontSize: 18, color: '#64748B', marginBottom: 4 }} />
-                    <div style={{ fontWeight: 800, fontSize: 11, color: '#475569' }}>
+                  <div className="map-office-card">
+                    <BankOutlined className="map-office-icon" />
+                    <div className="map-office-title">
                       Administrative Offices
                     </div>
-                    <div style={{ fontSize: 10, color: '#64748B', marginTop: 2 }}>
+                    <div className="map-office-sub">
                       Dean's Office & Academic Suites
                     </div>
                   </div>
                 </div>
 
                 {currentFloor === 'Ground' && (
-                  <div style={{ marginTop: 12, background: '#EFF6FF', border: '1px solid #BFDBFE', padding: '6px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700, color: '#1E3A8A' }}>
+                  <div className="map-kiosk-pill">
                     <EnvironmentOutlined style={{ marginRight: 4 }} /> Kiosk Terminal
                   </div>
                 )}
 
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', marginTop: 12 }}>
+                <div className="map-core-spine-label">
                   Central Spine
                 </div>
               </div>
             </Col>
 
             {/* ================= EAST WING (Dual Row Labs / Main Facilities) ================= */}
-            <Col xs={24} lg={currentFloor === 'Ground' ? 16 : 10}>
-              <div
-                style={{
-                  height: '100%',
-                  background: '#F0F9FF',
-                  border: '2px dashed #BAE6FD',
-                  borderRadius: 16,
-                  padding: 16,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                }}
-              >
+            <Col xs={24} lg={currentFloor === 'Ground' ? 16 : 10} className="map-wing-col">
+              <div className="student-map-wing is-east">
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, borderBottom: '1px solid #E0F2FE', pb: 8 }}>
-                    <Text strong style={{ color: '#0369A1', fontSize: 13 }}>
+                  <div className="map-wing-header is-east">
+                    <Text strong className="map-wing-title is-east">
                       {floorPlan.eastWing.title || 'East Wing (Specialized Computer Labs)'}
                     </Text>
-                    <Tag color="cyan" style={{ fontSize: 10 }}>{floorPlan.eastWing.tag || 'Wing B'}</Tag>
+                    <Tag color="cyan" className="map-wing-badge">{floorPlan.eastWing.tag || 'Wing B'}</Tag>
                   </div>
 
                   {/* East Wing Top Row */}
                   {floorPlan.eastWing.rowTop.length > 0 && (
                     <div style={{ marginBottom: 6 }}>
-                      <Text type="secondary" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>
+                      <Text type="secondary" className="map-row-label">
                         {floorPlan.eastWing.rowBottom.length > 0 ? 'North Row' : 'Facility Area'}
                       </Text>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
+                      <div className="map-wing-rooms-grid is-east">
                         {floorPlan.eastWing.rowTop.map(room => renderRoomBox(room))}
                       </div>
                     </div>
@@ -548,8 +543,8 @@ export default function InteractiveFloorMap({ onBookRoom }) {
 
                   {/* Main Hallway Corridor */}
                   {floorPlan.eastWing.rowBottom.length > 0 && (
-                    <div style={{ textAlign: 'center', margin: '10px 0', borderTop: '2px dashed #7DD3FC', position: 'relative' }}>
-                      <span style={{ position: 'relative', top: -10, background: '#E0F2FE', padding: '2px 8px', borderRadius: 10, fontSize: 10, fontWeight: 700, color: '#0369A1' }}>
+                    <div className="map-corridor-divider is-east">
+                      <span className="map-corridor-pill is-east">
                         Corridor
                       </span>
                     </div>
@@ -558,17 +553,17 @@ export default function InteractiveFloorMap({ onBookRoom }) {
                   {/* East Wing Bottom Row */}
                   {floorPlan.eastWing.rowBottom.length > 0 && (
                     <div>
-                      <Text type="secondary" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>
+                      <Text type="secondary" className="map-row-label">
                         South Row
                       </Text>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
+                      <div className="map-wing-rooms-grid is-east">
                         {floorPlan.eastWing.rowBottom.map(room => renderRoomBox(room))}
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div style={{ marginTop: 16, paddingTop: 8, borderTop: '1px solid #E0F2FE', display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#0369A1', fontWeight: 600 }}>
+                <div className="map-wing-landmarks is-east">
                   <span>Surau (Musalla)</span>
                   <span>Restrooms & Staircase B</span>
                 </div>

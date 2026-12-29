@@ -1,37 +1,22 @@
-const http = require('http');
+const request = require('./httpRequest');
 
-async function request(options, body = null) {
-  return new Promise((resolve, reject) => {
-    const req = http.request(options, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => {
-        try {
-          resolve({ status: res.statusCode, data: JSON.parse(data) });
-        } catch (e) {
-          resolve({ status: res.statusCode, raw: data });
-        }
-      });
-    });
-    req.on('error', reject);
-    if (body) {
-      req.write(JSON.stringify(body));
-    }
-    req.end();
-  });
-}
+async function run(requestFn = request) {
+  const email = process.env.FSKTM_TECHNICIAN_EMAIL;
+  const password = process.env.FSKTM_TECHNICIAN_PASSWORD;
+  if (!email || !password) {
+    throw new Error('Set FSKTM_TECHNICIAN_EMAIL and FSKTM_TECHNICIAN_PASSWORD before running this script.');
+  }
 
-async function run() {
   console.log('Logging in as technician...');
-  const loginRes = await request({
+  const loginRes = await requestFn({
     hostname: 'localhost',
     port: 5001,
     path: '/api/auth/login',
     method: 'POST',
     headers: { 'Content-Type': 'application/json' }
   }, {
-    email: 'technician@fsktm.um.edu.my',
-    password: 'Tech123!'
+    email,
+    password
   });
 
   if (!loginRes.data?.token) {
@@ -49,7 +34,7 @@ async function run() {
 
   // 1. Move Cisco 2901 Router back to CISCO Lab (location_id: 31)
   console.log('Updating Cisco 2901 Router location to CISCO Lab (31)...');
-  const updateRouter = await request({
+  const updateRouter = await requestFn({
     hostname: 'localhost',
     port: 5001,
     path: '/api/devices/1',
@@ -108,7 +93,7 @@ async function run() {
 
   for (const dev of newDevices) {
     console.log(`Creating device: ${dev.name}...`);
-    const res = await request({
+    const res = await requestFn({
       hostname: 'localhost',
       port: 5001,
       path: '/api/devices',
@@ -121,4 +106,11 @@ async function run() {
   console.log('Done syncing devices!');
 }
 
-run().catch(console.error);
+if (require.main === module) {
+  run().catch((err) => {
+    console.error('Device synchronization failed:', err);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { run };

@@ -153,7 +153,9 @@ async function getLocationById(req, res) {
           average_ac: Number(parseFloat(row.average_ac).toFixed(1)),
         };
       }
-    } catch (_) {}
+    } catch (feedbackError) {
+      console.warn('Unable to load active issues for location', locId, feedbackError);
+    }
 
     let activeIssues = [];
     try {
@@ -165,7 +167,9 @@ async function getLocationById(req, res) {
         [locId]
       );
       activeIssues = issuesRes.rows;
-    } catch (_) {}
+    } catch (feedbackError) {
+      console.warn('Unable to load active issues for location', locId, feedbackError);
+    }
 
     return res.json({
       success: true,

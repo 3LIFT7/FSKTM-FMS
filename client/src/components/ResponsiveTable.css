@@ -1,0 +1,65 @@
+.responsive-table-mobile { display: none; }
+
+@media (max-width: 767px) {
+  .responsive-table-desktop { display: none; }
+  .responsive-table-mobile { display: block; min-width: 0; }
+  .mobile-table-row {
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(17, 24, 39, .08);
+    overflow-wrap: anywhere;
+  }
+  .mobile-table-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mobile-table-title { flex: 1 1 auto; min-width: 0; font-weight: 600; color: #0f172a; }
+  .mobile-table-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .mobile-table-status { min-width: 0; }
+  .mobile-table-status .ant-tag { white-space: normal; margin-inline-end: 0; }
+  .mobile-table-expand-btn {
+    width: 30px;
+    height: 30px;
+    color: #64748b;
+  }
+  .mobile-table-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 14px;
+    margin-top: 8px;
+    color: #0f172a;
+  }
+  .mobile-table-meta > div { min-width: 0; }
+  .mobile-table-label { font-size: 11px; color: #64748b; }
+  .mobile-table-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 8px; }
+  .mobile-table-action { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .mobile-table-sort { display: flex; gap: 8px; margin-bottom: 8px; }
+  .mobile-table-sort .ant-select { flex: 1; min-width: 0; }
+  .mobile-table-pagination { margin: 12px 0; display: flex; flex-wrap: wrap; }
+  .ant-card:has(.responsive-table-mobile) > .ant-card-head .ant-card-head-title {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    padding-block: 10px;
+  }
+  :root.staff-portal-dark .mobile-table-row, .dark .mobile-table-row { border-color: rgba(255, 255, 255, .09); }
+  :root.staff-portal-dark .mobile-table-title, .dark .mobile-table-title,
+  :root.staff-portal-dark .mobile-table-meta, .dark .mobile-table-meta { color: #f1f5f9; }
+  :root.staff-portal-dark .mobile-table-label, .dark .mobile-table-label,
+  :root.staff-portal-dark .mobile-table-expand-btn, .dark .mobile-table-expand-btn { color: #94a3b8; }
+}
+
+@media (max-width: 359px) {
+  .mobile-table-meta { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 767px) and (pointer: coarse) {
+  .mobile-table-action { width: 40px; height: 40px; }
+  .mobile-table-expand-btn { width: 32px; height: 32px; }
+}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Alert, Spin } from 'antd';
 import { ArrowUpRight, CheckCircle2, GraduationCap, Landmark, ShieldCheck, Wrench, UserCog, Zap } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -158,9 +158,9 @@ export default function AcademicLogin() {
               <Landmark size={19} strokeWidth={1.8} />
             </div>
             <div>
-              <p className="academic-login__eyebrow">FSKTM OPERATIONS</p>
+              <p className="academic-login__eyebrow">FSKTM Portal</p>
               <h2 id="academic-login-title">Sign in to continue</h2>
-              <p className="academic-login__subheading">Use your official UTHM Google account.</p>
+              <p className="academic-login__subheading">Use your official UTHM Google account</p>
             </div>
           </div>
 
@@ -192,14 +192,13 @@ export default function AcademicLogin() {
             <span>Only verified UTHM accounts can access this system.</span>
           </div>
 
-          {/* Temporary Demo Access for All Roles */}
-          <div className="academic-login__demo-section" aria-label="Quick demo access for all roles">
+          {/* Demo Access */}
+          <div className="academic-login__demo-section" aria-label="Demo access">
             <div className="academic-login__demo-heading">
               <span className="academic-login__demo-title">
                 <Zap size={14} aria-hidden="true" />
-                <span>Quick Demo Access (All Users)</span>
+                <span>Demo access</span>
               </span>
-              <span className="academic-login__demo-badge">DEV MODE</span>
             </div>
             <div className="academic-login__demo-grid">
               {DEMO_ACCOUNTS.map((preset) => {

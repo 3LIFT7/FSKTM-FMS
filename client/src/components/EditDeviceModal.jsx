@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Modal, Form, Input, Select, Radio, Button, Alert, message, Typography, Checkbox, Tag } from 'antd';
 import { LaptopOutlined, BarcodeOutlined, PlusOutlined, AppstoreAddOutlined } from '@ant-design/icons';
 import ImageInputPreview from './ImageInputPreview';
+import { fetchLocations as loadLocations } from '../utils/locations';
+import { getDeviceAllocationMode, getAllocationValues, normalizeDeviceAccessories } from '../utils/deviceAllocation';
 
 const { Text } = Typography;
 
@@ -30,21 +32,10 @@ export default function EditDeviceModal({ isOpen, onClose, device, onSaved }) {
     if (isOpen && device) {
       setError('');
       fetchLocations();
-      const isRoom = Boolean(device.location_id);
+      const isRoom = getDeviceAllocationMode(device) === 'room';
       setAllocationMode(isRoom ? 'room' : 'pool');
 
-      const existingAcc = Array.isArray(device.accessories)
-        ? device.accessories
-        : typeof device.accessories === 'string' && device.accessories.trim()
-          ? (() => {
-            try {
-              const p = JSON.parse(device.accessories);
-              return Array.isArray(p) ? p : [];
-            } catch {
-              return device.accessories.split(',').map((s) => s.trim()).filter(Boolean);
-            }
-          })()
-          : [];
+      const existingAcc = normalizeDeviceAccessories(device.accessories);
 
       setHasAccessories(existingAcc.length > 0);
 
@@ -65,11 +56,7 @@ export default function EditDeviceModal({ isOpen, onClose, device, onSaved }) {
 
   async function fetchLocations() {
     try {
-      const res = await fetch('/api/locations');
-      const data = await res.json();
-      if (data.success) {
-        setLocations(data.locations);
-      }
+      setLocations(await loadLocations());
     } catch (err) {
       console.error(err);
     }
@@ -89,14 +76,13 @@ export default function EditDeviceModal({ isOpen, onClose, device, onSaved }) {
     setError('');
 
     try {
-      const isLoanable = values.allocationMode === 'pool';
-      const locId = isLoanable ? null : values.location_id ? parseInt(values.location_id, 10) : null;
-
-      if (!isLoanable && !locId) {
+      const allocation = getAllocationValues(values.allocationMode, values.location_id);
+      if (!allocation) {
         setError('Please select a specific room for in-room equipment.');
         setSaving(false);
         return;
       }
+      const { isLoanable, locationId: locId } = allocation;
 
       const cleanedAccessories = hasAccessories
         ? (values.accessories || []).map((a) => String(a).trim()).filter(Boolean)
@@ -142,7 +128,7 @@ export default function EditDeviceModal({ isOpen, onClose, device, onSaved }) {
       centered
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <LaptopOutlined style={{ color: '#1E3A8A' }} />
+          <LaptopOutlined style={{ color: '#3B82F6' }} />
           <span>Edit Hardware Asset — {device?.name}</span>
         </div>
       }
@@ -253,8 +239,8 @@ export default function EditDeviceModal({ isOpen, onClose, device, onSaved }) {
           {/* Optional Accessories Check & Selector */}
           <div
             style={{
-              background: hasAccessories ? '#F0F9FF' : '#F8FAFC',
-              border: `1px solid ${hasAccessories ? '#BAE6FD' : '#E2E8F0'}`,
+              background: hasAccessories ? 'var(--staff-info-surface, #F0F9FF)' : 'var(--staff-surface-subtle, #F8FAFC)',
+              border: `1px solid ${hasAccessories ? 'var(--staff-info-border, #BAE6FD)' : 'var(--staff-border, #E2E8F0)'}`,
               borderRadius: 10,
               padding: '12px 14px',
               marginBottom: 16,
@@ -270,14 +256,14 @@ export default function EditDeviceModal({ isOpen, onClose, device, onSaved }) {
                   form.setFieldsValue({ accessories: [] });
                 }
               }}
-              style={{ fontWeight: 600, color: '#0F172A' }}
+              style={{ fontWeight: 600, color: 'var(--staff-text, #0F172A)' }}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <AppstoreAddOutlined style={{ color: '#2563EB' }} />
+                <AppstoreAddOutlined style={{ color: '#3B82F6' }} />
                 Device has optional accessories
               </span>
             </Checkbox>
-            <div style={{ fontSize: 12, color: '#64748B', marginLeft: 24, marginTop: 2 }}>
+            <div style={{ fontSize: 12, color: 'var(--staff-text-muted, #64748B)', marginLeft: 24, marginTop: 2 }}>
               Enable this to list optional accessories (cables, adapters, cases, controllers) so borrowers can choose which ones they need.
             </div>
 
@@ -285,7 +271,7 @@ export default function EditDeviceModal({ isOpen, onClose, device, onSaved }) {
               <div style={{ marginTop: 12 }}>
                 <Form.Item
                   name="accessories"
-                  label={<span style={{ fontSize: 12, fontWeight: 600, color: '#1E293B' }}>Available Accessories for This Device</span>}
+                  label={<span style={{ fontSize: 12, fontWeight: 600, color: 'var(--staff-text, #1E293B)' }}>Available Accessories for This Device</span>}
                   style={{ marginBottom: 8 }}
                 >
                   <Select

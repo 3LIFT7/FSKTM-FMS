@@ -12,30 +12,33 @@ import ClassroomQRPlacard from './ClassroomQRPlacard';
 
 const { Title, Text, Paragraph } = Typography;
 
+export function getPlacardFloorOptions(locations) {
+  const floors = new Set(locations.map((location) => location.floor).filter(Boolean));
+  return ['All', ...Array.from(floors).sort()];
+}
+
+export function filterPlacardLocations(locations, floor) {
+  return floor === 'All' ? locations : locations.filter((location) => location.floor === floor);
+}
+
 export default function BatchPlacardsModal({ isOpen, onClose, locations = [] }) {
   const [selectedFloor, setSelectedFloor] = useState('All');
   const [selectedRoomIds, setSelectedRoomIds] = useState([]);
 
   // Extract distinct floors/blocks
   const floorOptions = useMemo(() => {
-    const set = new Set();
-    locations.forEach(l => {
-      if (l.floor) set.add(l.floor);
-    });
-    const arr = Array.from(set).sort();
-    return ['All', ...arr];
+    return getPlacardFloorOptions(locations);
   }, [locations]);
 
   // Filter locations by selected floor
   const displayedLocations = useMemo(() => {
-    if (selectedFloor === 'All') return locations;
-    return locations.filter(l => l.floor === selectedFloor);
+    return filterPlacardLocations(locations, selectedFloor);
   }, [locations, selectedFloor]);
 
   // Handle floor change: preselect all rooms in that floor
   const handleFloorChange = (floor) => {
     setSelectedFloor(floor);
-    const rooms = floor === 'All' ? locations : locations.filter(l => l.floor === floor);
+    const rooms = filterPlacardLocations(locations, floor);
     setSelectedRoomIds(rooms.map(r => r.location_id));
   };
 

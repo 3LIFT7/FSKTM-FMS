@@ -11,6 +11,7 @@ import dayjs from 'dayjs';
 import { useAuth } from '../../context/AuthContext';
 import StatusTag from '../../components/StatusTag';
 import { DATE_FORMAT, TIME_FORMAT } from '../../utils/date';
+import { fetchLocations as loadLocations } from '../../utils/locations';
 
 const { Text, Paragraph } = Typography;
 
@@ -117,11 +118,7 @@ export default function BookRoomModal({ isOpen, onClose, initialLocation, initia
 
   async function fetchLocations() {
     try {
-      const res = await fetch('/api/locations');
-      const data = await res.json();
-      if (data.success) {
-        setLocations(data.locations);
-      }
+      setLocations(await loadLocations());
     } catch (err) {
       console.error('Error fetching locations:', err);
     }
@@ -311,6 +308,7 @@ export default function BookRoomModal({ isOpen, onClose, initialLocation, initia
 
   return (
     <Modal
+      className="student-portal-modal"
       open={isOpen}
       onCancel={onClose}
       footer={null}

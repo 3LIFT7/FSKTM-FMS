@@ -15,7 +15,6 @@ import {
   Row,
   Col,
   Result,
-  Spin,
   Divider,
   Switch,
   Badge,
@@ -24,9 +23,12 @@ import {
   DatePicker,
   Checkbox,
   InputNumber,
+  Popover,
   Statistic
 } from 'antd';
 import TimeWheelPicker from '../../components/TimeWheelPicker';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { Skeleton, SkeletonCard, SkeletonPageHeader, SkeletonText } from '../../components/ui/skeleton';
 import {
   AlertOutlined,
   StarOutlined,
@@ -68,6 +70,76 @@ const DEFECT_CATEGORIES = [
   { key: 'General Defect', label: 'Other Defect', icon: '🛠️', color: '#DC2626' },
 ];
 
+const TIME_24H_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function toMinutes(value) {
+  if (!TIME_24H_REGEX.test(value || '')) return null;
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function formatDisplayTime(value) {
+  if (!TIME_24H_REGEX.test(value || '')) return 'Select time';
+  const [hours, minutes] = value.split(':').map(Number);
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const hour12 = hours % 12 || 12;
+  return `${String(hour12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
+}
+
+function TimeWheelField({ value, onChange, id, placeholder = 'Select time', 'aria-invalid': ariaInvalid }) {
+  const [open, setOpen] = useState(false);
+  const validValue = TIME_24H_REGEX.test(value || '') ? value : '09:00';
+  const isInvalid = Boolean(ariaInvalid) || (value !== undefined && value !== null && value !== '' && !TIME_24H_REGEX.test(value));
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      trigger="click"
+      placement="bottom"
+      overlayClassName="qr-time-picker-popover"
+      content={
+        <div className="qr-time-picker-panel">
+          <div className="qr-time-picker-panel__header">
+            <span className="qr-time-picker-panel__preview">{formatDisplayTime(validValue)}</span>
+            <Button
+              type="primary"
+              size="small"
+              onClick={() => {
+                if (!TIME_24H_REGEX.test(value || '')) {
+                  onChange?.(validValue);
+                }
+                setOpen(false);
+              }}
+            >
+              Done
+            </Button>
+          </div>
+          <TimeWheelPicker
+            id={`${id || 'qr-time'}-wheel`}
+            value={validValue}
+            onChange={(next) => onChange?.(next)}
+          />
+        </div>
+      }
+    >
+      <button
+        id={id}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-invalid={isInvalid || undefined}
+        className={`qr-time-field-trigger${open ? ' is-open' : ''}${isInvalid ? ' is-invalid' : ''}`}
+      >
+        <span className="qr-time-field-trigger__text">
+          {TIME_24H_REGEX.test(value || '') ? formatDisplayTime(value) : placeholder}
+        </span>
+        <ClockCircleOutlined className="qr-time-field-trigger__icon" />
+      </button>
+    </Popover>
+  );
+}
+
 export default function ClassroomFeedbackPage() {
   const { codeOrId } = useParams();
   const [searchParams] = useSearchParams();
@@ -78,6 +150,7 @@ export default function ClassroomFeedbackPage() {
   const { user, checkSession } = useAuth();
 
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [roomData, setRoomData] = useState(null);
   const [error, setError] = useState('');
   const initialTab = searchParams.get('tab') || 'book';
@@ -217,13 +290,24 @@ export default function ClassroomFeedbackPage() {
     setSubmittingBooking(true);
     try {
       const dateStr = values.date.format('YYYY-MM-DD');
+      const startMinutes = toMinutes(values.startTime);
+      const endMinutes = toMinutes(values.endTime);
+
+      if (startMinutes === null || endMinutes === null) {
+        throw new Error('Please select valid start and end times.');
+      }
+
+      if (endMinutes <= startMinutes) {
+        throw new Error('End time must be later than start time.');
+      }
+
       const startStr = `${values.startTime}:00`;
       const endStr = `${values.endTime}:00`;
       const startDateTime = new Date(`${dateStr}T${startStr}`);
       const endDateTime = new Date(`${dateStr}T${endStr}`);
 
-      if (endDateTime <= startDateTime) {
-        throw new Error('End time must be after start time.');
+      if (Number.isNaN(startDateTime.getTime()) || Number.isNaN(endDateTime.getTime()) || endDateTime <= startDateTime) {
+        throw new Error('End time must be later than start time.');
       }
 
       const payload = {
@@ -286,7 +370,7 @@ export default function ClassroomFeedbackPage() {
       if (!res.ok) throw new Error(data.error || 'Failed to confirm QR attendance');
 
       confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
-      message.success(data.message || 'Attendance confirmed and recorded in LOG REKOD PENGGUNAAN MAKMAL!');
+      message.success(data.message || 'Attendance confirmed and recorded in Lab & Room Usage Logs!');
       await fetchRoomDetails();
     } catch (err) {
       message.error(err.message);
@@ -295,14 +379,21 @@ export default function ClassroomFeedbackPage() {
     }
   };
 
-  if (loading) {
+  if (loading && showSkeleton) {
     return (
-      <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        <Spin size="large" />
-        <Paragraph style={{ marginTop: 16, color: '#64748B' }}>Connecting to Classroom Portal...</Paragraph>
+      <div className="qr-portal-page fms-skeleton-dashboard" style={{ minHeight: '80vh' }} aria-busy="true" aria-label="Loading classroom portal">
+        <SkeletonPageHeader />
+        <SkeletonCard>
+          <Skeleton className="fms-skeleton-title" style={{ width: '48%' }} />
+          <SkeletonText lines={2} />
+          <div className="fms-skeleton-dashboard-stats"><SkeletonCard /><SkeletonCard /><SkeletonCard /></div>
+          <SkeletonText lines={5} />
+        </SkeletonCard>
       </div>
     );
   }
+
+  if (loading) return <div style={{ minHeight: '80vh' }} aria-busy="true" />;
 
   if (error || !roomData) {
     return (
@@ -329,13 +420,52 @@ export default function ClassroomFeedbackPage() {
   const showAttendanceCard = isLecturer && myRoomBookings.length > 0;
   const nowTime = new Date();
 
+  const tabMeta = [
+    {
+      key: 'book',
+      icon: <CalendarOutlined />,
+      label: 'Book',
+      mobileLabel: 'Book',
+      accent: '#16A34A',
+    },
+    {
+      key: 'report',
+      icon: <AlertOutlined />,
+      label: 'Report issue',
+      mobileLabel: 'Report',
+      accent: '#DC2626',
+      count: summary.open_issues_count > 0 ? summary.open_issues_count : null,
+      countTone: 'danger',
+    },
+    {
+      key: 'feedback',
+      icon: <StarOutlined />,
+      label: 'Feedback',
+      mobileLabel: 'Feedback',
+      accent: '#D97706',
+    },
+    {
+      key: 'schedule',
+      icon: <ClockCircleOutlined />,
+      label: 'Schedule',
+      mobileLabel: 'Schedule',
+      accent: '#2563EB',
+    },
+    {
+      key: 'activity',
+      icon: <ToolOutlined />,
+      label: `Reviews (${feedbacks.length})`,
+      mobileLabel: 'Reviews',
+      accent: '#1E3A8A',
+      count: feedbacks.length,
+      countTone: 'neutral',
+    },
+  ];
+
   return (
     <div
       className="qr-portal-page"
       style={{
-        maxWidth: 760,
-        margin: '0 auto',
-        padding: '28px 18px 64px',
         fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
       }}
     >
@@ -474,7 +604,7 @@ export default function ClassroomFeedbackPage() {
                   Faculty QR Attendance Verification
                 </div>
                 <div style={{ fontSize: 12, color: '#475569' }}>
-                  Automatically syncs with Lab Manager&apos;s <strong>LOG REKOD PENGGUNAAN MAKMAL</strong>
+                  Automatically syncs with Lab Manager&apos;s <strong>Lab & Room Usage Logs</strong>
                 </div>
               </div>
             </Space>
@@ -582,7 +712,7 @@ export default function ClassroomFeedbackPage() {
                       >
                         <strong>✓ QR Attendance Confirmed:</strong> Checked in at{' '}
                         <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{formatDateTime(b.checked_in_at)}</span>. Recorded in{' '}
-                        <strong>LOG REKOD PENGGUNAAN MAKMAL</strong>.
+                        <strong>Lab & Room Usage Logs</strong>.
                       </div>
                     )}
 
@@ -626,22 +756,46 @@ export default function ClassroomFeedbackPage() {
         </Card>
       )}
 
-      {/* Main Tabs: Report Issue | Room Feedback | Timetable | Activity */}
+      {/* Main Tabs: Book | Report Issue | Feedback | Schedule | Reviews */}
       <Tabs
         activeKey={activeTab}
         onChange={setActiveTab}
-        type="line"
         className="qr-portal-tabs"
-        size="small"
-        tabBarGutter={8}
-        more={{ trigger: 'click' }}
-        style={{
-          background: '#FFFFFF',
-          borderRadius: 16,
-          border: '1px solid #e5eaf2',
-          boxShadow: '0 8px 26px rgba(15, 23, 42, 0.06)',
-          padding: '8px 20px 22px'
-        }}
+        renderTabBar={() => (
+          <div className="qr-portal-tablist" role="tablist" aria-label="Classroom portal sections">
+            {tabMeta.map((tab) => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
+                  className={`qr-portal-tab-btn${isActive ? ' is-active' : ''}`}
+                  style={{ '--tab-accent': tab.accent }}
+                  onClick={() => setActiveTab(tab.key)}
+                >
+                  <span className="qr-portal-tab-btn__icon-wrap">
+                    <span className="qr-portal-tab-btn__icon" style={{ color: isActive ? tab.accent : undefined }}>
+                      {tab.icon}
+                    </span>
+                    {tab.count !== null && tab.count !== undefined && (
+                      <span
+                        className={`qr-portal-tab-btn__badge${tab.countTone === 'danger' ? ' is-danger' : ''}`}
+                        aria-hidden="true"
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                  </span>
+                  <span className="qr-portal-tab-btn__label-desktop">{tab.label}</span>
+                  <span className="qr-portal-tab-btn__label-mobile">{tab.mobileLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         items={[
           {
             key: 'book',
@@ -754,19 +908,44 @@ export default function ClassroomFeedbackPage() {
                         <Col xs={12} sm={6}>
                           <Form.Item
                             name="startTime"
-                            label={<span style={{ fontWeight: 600 }}>Start Time</span>}
-                            rules={[{ required: true, message: 'Start time required' }]}
+                            label={<span className="qr-field-label">Start Time</span>}
+                            rules={[
+                              { required: true, message: 'Start time is required' },
+                              {
+                                validator: (_, val) => {
+                                  if (!val || TIME_24H_REGEX.test(val)) return Promise.resolve();
+                                  return Promise.reject(new Error('Select a valid start time'));
+                                },
+                              },
+                            ]}
                           >
-                            <TimeWheelPicker />
+                            <TimeWheelField placeholder="Start time" />
                           </Form.Item>
                         </Col>
                         <Col xs={12} sm={6}>
                           <Form.Item
                             name="endTime"
-                            label={<span style={{ fontWeight: 600 }}>End Time</span>}
-                            rules={[{ required: true, message: 'End time required' }]}
+                            label={<span className="qr-field-label">End Time</span>}
+                            dependencies={['startTime']}
+                            rules={[
+                              { required: true, message: 'End time is required' },
+                              ({ getFieldValue }) => ({
+                                validator: (_, val) => {
+                                  if (!val) return Promise.resolve();
+                                  const endMinutes = toMinutes(val);
+                                  if (endMinutes === null) {
+                                    return Promise.reject(new Error('Select a valid end time'));
+                                  }
+                                  const startMinutes = toMinutes(getFieldValue('startTime'));
+                                  if (startMinutes !== null && endMinutes <= startMinutes) {
+                                    return Promise.reject(new Error('End time must be later than start time'));
+                                  }
+                                  return Promise.resolve();
+                                },
+                              }),
+                            ]}
                           >
-                            <TimeWheelPicker />
+                            <TimeWheelField placeholder="End time" />
                           </Form.Item>
                         </Col>
                       </Row>
@@ -820,6 +999,7 @@ export default function ClassroomFeedbackPage() {
                         size="large"
                         loading={submittingBooking}
                         icon={<CalendarOutlined />}
+                        className="qr-portal-submit-btn"
                         style={{
                           width: '100%',
                           height: 48,
@@ -1343,7 +1523,7 @@ export default function ClassroomFeedbackPage() {
       />
 
       {/* Bottom Sticky Link to FSKTM Main App */}
-      <div style={{ textAlign: 'center', marginTop: 24 }}>
+      <div className="qr-portal-footer-action">
         <Link to="/map">
           <Button icon={<CompassOutlined />} style={{ borderRadius: 8, fontWeight: 600 }}>
             Open Faculty Floor Map

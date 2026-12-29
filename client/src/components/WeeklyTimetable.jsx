@@ -1,7 +1,7 @@
+import Table from './PortalTable';
 import React, { useState, useMemo } from 'react';
 import {
   Card,
-  Table,
   Tag,
   Button,
   Select,
@@ -23,8 +23,8 @@ import {
   PlusOutlined,
   CheckCircleOutlined,
   StopOutlined,
-  DownOutlined,
   ExclamationCircleOutlined,
+  EyeOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import StatusTag from './StatusTag';
@@ -116,10 +116,7 @@ export default function WeeklyTimetable({
       if (selectedDay !== 'All' && item.day_name !== selectedDay) return false;
       return true;
     }).sort((a, b) => {
-      const dayOrderA = a.day_index === 0 ? 7 : a.day_index;
-      const dayOrderB = b.day_index === 0 ? 7 : b.day_index;
-      if (dayOrderA !== dayOrderB) return dayOrderA - dayOrderB;
-      return dayjs(a.start_time).hour() - dayjs(b.start_time).hour();
+      return new Date(a.created_at) - new Date(b.created_at) || a.booking_id - b.booking_id;
     });
   }, [bookings, selectedDay, selectedCourse]);
 
@@ -353,7 +350,7 @@ export default function WeeklyTimetable({
     {
       title: 'Action',
       key: 'actions',
-      width: 145,
+      width: 115,
       render: (_, record) => {
         const gId = record.recurrence_group_id;
         const isActive = record.status === 'approved' || record.status === 'pending';
@@ -400,14 +397,15 @@ export default function WeeklyTimetable({
         }
 
         return (
-          <Space size={4} wrap>
-            <Button
-              size="small"
-              onClick={() => setSelectedSession(record)}
-              style={{ fontSize: 11 }}
-            >
-              Details
-            </Button>
+          <Space size={6}>
+            <Tooltip title="View Details">
+              <Button
+                size="small"
+                icon={<EyeOutlined />}
+                aria-label="View Details"
+                onClick={() => setSelectedSession(record)}
+              />
+            </Tooltip>
 
             {!isCancelled && cancelMenuItems.length > 0 && (
               <Dropdown
@@ -415,20 +413,20 @@ export default function WeeklyTimetable({
                 trigger={['click']}
                 disabled={cancellingId === record.booking_id || cancellingId === gId}
               >
-                <Button
-                  size="small"
-                  danger
-                  icon={<StopOutlined />}
-                  loading={cancellingId === record.booking_id || cancellingId === gId}
-                  style={{ fontSize: 11 }}
-                >
-                  Cancel <DownOutlined style={{ fontSize: 9 }} />
-                </Button>
+                <Tooltip title="Cancel Session">
+                  <Button
+                    size="small"
+                    danger
+                    icon={<StopOutlined />}
+                    aria-label="Cancel Session"
+                    loading={cancellingId === record.booking_id || cancellingId === gId}
+                  />
+                </Tooltip>
               </Dropdown>
             )}
 
             {isCancelled && (
-              <Tag color="default" style={{ fontSize: 10 }}>Cancelled</Tag>
+              <Tag color="default" style={{ fontSize: 10, marginInlineEnd: 0 }}>Cancelled</Tag>
             )}
           </Space>
         );
@@ -440,85 +438,43 @@ export default function WeeklyTimetable({
     <div className="weekly-timetable-container" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Main Timetable Card */}
       <Card
+        className="weekly-timetable-card"
         title={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 8,
-                background: '#EEF2FF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#1E3A8A',
-              }}
-            >
-              <CalendarOutlined style={{ fontSize: 18 }} />
+          <div className="weekly-timetable-card__title">
+            <div className="weekly-timetable-card__icon">
+              <CalendarOutlined style={{ fontSize: 16 }} />
             </div>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 16, color: '#0F172A', lineHeight: 1.2 }}>
-                Teaching Timetable & QR Attendance
+            <div className="weekly-timetable-card__heading">
+              <div className="weekly-timetable-card__name">
+                Teaching timetable & QR attendance
               </div>
-              <div style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>
+              <div className="weekly-timetable-card__subtitle">
                 Assigned room sessions, booking status, and QR attendance
               </div>
             </div>
           </div>
         }
         bordered={false}
-        style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
       >
         {/* KPI Strip & Control Toolbar */}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            paddingBottom: 16,
-            marginBottom: 16,
-            borderBottom: '1px solid #F1F5F9',
-          }}
-        >
+        <div className="weekly-timetable-toolbar">
           {/* Summary Badges — only Teaching Load & Active Courses */}
-          <Space size="middle" wrap>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '6px 12px',
-                background: '#F8FAFC',
-                borderRadius: 8,
-                border: '1px solid #E2E8F0',
-              }}
-            >
-              <ClockCircleOutlined style={{ color: '#2563EB' }} />
-              <span style={{ fontSize: 12, color: '#475569' }}>Total Teaching Load:</span>
-              <strong style={{ color: '#0F172A', fontSize: 13 }}>{totalWeeklyHours} Hours / Week</strong>
+          <div className="weekly-timetable-stats">
+            <div className="weekly-timetable-stat-pill">
+              <ClockCircleOutlined style={{ color: '#6B7487', flexShrink: 0 }} />
+              <span className="weekly-timetable-stat-pill__label">Teaching load</span>
+              <span className="weekly-timetable-stat-pill__value">{totalWeeklyHours} hrs/week</span>
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '6px 12px',
-                background: '#F8FAFC',
-                borderRadius: 8,
-                border: '1px solid #E2E8F0',
-              }}
-            >
-              <BookOutlined style={{ color: '#7C3AED' }} />
-              <span style={{ fontSize: 12, color: '#475569' }}>Active Courses:</span>
-              <strong style={{ color: '#0F172A', fontSize: 13 }}>{uniqueCoursesCount} Course(s)</strong>
+            <div className="weekly-timetable-stat-pill">
+              <BookOutlined style={{ color: '#6B7487', flexShrink: 0 }} />
+              <span className="weekly-timetable-stat-pill__label">Active courses</span>
+              <span className="weekly-timetable-stat-pill__value">{uniqueCoursesCount}</span>
             </div>
-          </Space>
+          </div>
 
           {/* Filters Bar — Day and Course only */}
-          <Space size="small" wrap>
+          <div className="weekly-timetable-filters">
             <Select
               value={selectedDay}
               onChange={setSelectedDay}
@@ -541,46 +497,241 @@ export default function WeeklyTimetable({
               options={courseOptions}
               size="middle"
             />
-          </Space>
+          </div>
         </div>
 
-        {/* Timetable Table — horizontal scroll on mobile phones, full width on desktop */}
-        <Table
-          dataSource={timetableWithAttendance}
-          columns={columns}
-          rowKey={(r) => r.recurrence_group_id || r.booking_id}
-          pagination={timetableWithAttendance.length > 8 ? { pageSize: 8 } : false}
-          size="middle"
-          scroll={{ x: 960 }}
-          style={{ width: '100%' }}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={
-                  <div style={{ padding: '16px 0' }}>
-                    <div style={{ fontWeight: 700, fontSize: 14, color: '#0F172A', marginBottom: 4 }}>
-                      No approved classes scheduled
+        {/* Desktop Table (md and above) */}
+        <div className="lecturer-table-desktop">
+          <Table
+            dataSource={timetableWithAttendance}
+            columns={columns}
+            rowKey={(r) => r.recurrence_group_id || r.booking_id}
+            pagination={{ pageSize: 20 }}
+            size="middle"
+            scroll={{ x: 960 }}
+            style={{ width: '100%' }}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={
+                    <div style={{ padding: '16px 0' }}>
+                      <div style={{ fontWeight: 700, fontSize: 14, color: '#0F172A', marginBottom: 4 }}>
+                        No approved classes scheduled
+                      </div>
+                      <div style={{ color: '#64748B', fontSize: 12, marginBottom: 16 }}>
+                        When a booking is approved, its date, time window, and venue will appear here.
+                      </div>
+                      {onBookSlot && (
+                        <Button
+                          type="primary"
+                          icon={<PlusOutlined />}
+                          onClick={() => onBookSlot()}
+                          style={{ fontWeight: 600, background: '#1E3A8A' }}
+                        >
+                          Book Class Slot
+                        </Button>
+                      )}
                     </div>
-                    <div style={{ color: '#64748B', fontSize: 12, marginBottom: 16 }}>
-                      When a booking is approved, its date, time window, and venue will appear here.
-                    </div>
-                    {onBookSlot && (
-                      <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={() => onBookSlot()}
-                        style={{ fontWeight: 600, background: '#1E3A8A' }}
-                      >
-                        Book Class Slot
-                      </Button>
-                    )}
+                  }
+                />
+              ),
+            }}
+          />
+        </div>
+
+        {/* Mobile Stacked Card List (below md) */}
+        <div className="lecturer-cards-mobile">
+          {timetableWithAttendance.length === 0 ? (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={
+                <div style={{ padding: '16px 0' }}>
+                  <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
+                    No approved classes scheduled
                   </div>
+                  <div style={{ color: '#64748B', fontSize: 12, marginBottom: 16 }}>
+                    When a booking is approved, its date, time window, and venue will appear here.
+                  </div>
+                  {onBookSlot && (
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => onBookSlot()}
+                      style={{ fontWeight: 600, background: '#1E3A8A', minHeight: 44 }}
+                    >
+                      Book Class Slot
+                    </Button>
+                  )}
+                </div>
+              }
+            />
+          ) : (
+            <div className="lecturer-card-list">
+              {timetableWithAttendance.map((record) => {
+                const start = dayjs(record.start_time);
+                const end = dayjs(record.end_time);
+                const durationHrs = Math.max(end.diff(start, 'minute') / 60, 1);
+                const fallback = record.purpose?.includes('(') ? record.purpose.split('(')[0].trim() : record.purpose;
+                const displayName = record.course_name || fallback || 'Academic Course';
+                const log = record.attendanceLog;
+                const gId = record.recurrence_group_id;
+                const isActive = record.status === 'approved' || record.status === 'pending';
+                const isCancelled = record.status === 'cancelled';
+
+                const cancelMenuItems = [];
+                if (isActive) {
+                  cancelMenuItems.push({
+                    key: 'cancel-week',
+                    label: (
+                      <Popconfirm
+                        title="Cancel This Week"
+                        description={`Cancel the session on ${start.format('ddd, DD MMM YYYY')}?`}
+                        onConfirm={() => handleCancelWeek(record.booking_id)}
+                        okText="Yes, Cancel"
+                        cancelText="No"
+                        okButtonProps={{ danger: true }}
+                      >
+                        <span style={{ color: '#B45309' }}>Cancel This Week</span>
+                      </Popconfirm>
+                    ),
+                  });
                 }
-              />
-            ),
-          }}
-        />
+                if (gId && isActive) {
+                  cancelMenuItems.push({
+                    key: 'cancel-series',
+                    label: (
+                      <Popconfirm
+                        title="Cancel Entire Series"
+                        description="Cancel ALL remaining weeks of this recurring series? This cannot be undone."
+                        onConfirm={() => handleCancelSeries(gId)}
+                        okText="Yes, Cancel All"
+                        cancelText="No"
+                        okButtonProps={{ danger: true }}
+                      >
+                        <span style={{ color: '#DC2626' }}>Cancel Entire Series</span>
+                      </Popconfirm>
+                    ),
+                  });
+                }
+
+                let attendanceTag = <Tag color="default" style={{ margin: 0 }}>Not scanned</Tag>;
+                if (log?.attendance_status === 'on_time') {
+                  attendanceTag = <Tag color="success" style={{ margin: 0 }}>Attended</Tag>;
+                } else if (log?.attendance_status === 'late') {
+                  attendanceTag = <Tag color="warning" style={{ margin: 0 }}>Late ({log.late_minutes ? `+${log.late_minutes}m` : 'Late'})</Tag>;
+                } else if (log?.attendance_status === 'pending_checkin') {
+                  attendanceTag = <Tag color="processing" style={{ margin: 0 }}>Pending QR scan</Tag>;
+                } else if (log) {
+                  attendanceTag = <Tag color="error" style={{ margin: 0 }}>Missed / absent</Tag>;
+                }
+
+                return (
+                  <div key={gId || record.booking_id} className="lecturer-mobile-card">
+                    {/* Top: Course Code + Course Name and Status */}
+                    <div className="lecturer-mobile-card__top">
+                      <div className="lecturer-mobile-card__title-group">
+                        <div className="lecturer-mobile-card__title-line">
+                          {record.course_id ? (
+                            <Tag color="cyan" style={{ fontWeight: 700, margin: 0, fontSize: 10.5, borderRadius: 5, lineHeight: '18px', padding: '0 6px' }}>
+                              {record.course_id.toUpperCase()}
+                            </Tag>
+                          ) : (
+                            <Tag color="blue" style={{ margin: 0, fontSize: 10.5, borderRadius: 5, lineHeight: '18px', padding: '0 6px' }}>Practical</Tag>
+                          )}
+                          <span className="lecturer-mobile-card__title">{displayName}</span>
+                        </div>
+                      </div>
+                      {(record.status === 'approved' || record.status === 'pending') && (
+                        <StatusTag status={record.status} />
+                      )}
+                    </div>
+
+                    {/* Middle: Day & Date + Time Window (borderless) */}
+                    <div className="lecturer-mobile-card__meta-grid">
+                      <div className="lecturer-mobile-card__meta-item">
+                        <span className="lecturer-mobile-card__value">
+                          {record.is_recurring_series ? `Every ${record.day_name}` : record.day_name}
+                          {record.is_recurring_series && (
+                            <Tag color="purple" style={{ fontSize: 10, marginInlineStart: 5, marginInlineEnd: 0, fontWeight: 600, borderRadius: 4, lineHeight: '16px', padding: '0 4px' }}>
+                              {record.total_weeks} Wks
+                            </Tag>
+                          )}
+                        </span>
+                        <span className="lecturer-mobile-card__label">
+                          {record.is_recurring_series
+                            ? `${dayjs(record.first_date).format('DD/MM/YYYY')} → ${dayjs(record.last_date).format('DD/MM/YYYY')}`
+                            : start.format('DD/MM/YYYY')}
+                        </span>
+                      </div>
+
+                      <div className="lecturer-mobile-card__meta-item">
+                        <span className="lecturer-mobile-card__value lecturer-mobile-card__value--mono">
+                          <ClockCircleOutlined style={{ color: '#2563EB', marginRight: 4 }} />
+                          {start.format('HH:mm')} → {end.format('HH:mm')}
+                        </span>
+                        <span className="lecturer-mobile-card__label">
+                          {durationHrs} {durationHrs === 1 ? 'Hour' : 'Hours'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Facility / Room */}
+                    <div className="lecturer-mobile-card__location-meta">
+                      <EnvironmentOutlined style={{ color: '#1E3A8A', fontSize: 12, flexShrink: 0 }} />
+                      <span className="lecturer-mobile-card__location">{record.location_name}</span>
+                      <span>· {record.location_code}</span>
+                      {record.location_floor && (
+                        <span>
+                          · {record.location_floor.startsWith('Blok') ? record.location_floor : `Floor ${record.location_floor}`}
+                        </span>
+                      )}
+                      {record.location_capacity && <span>· Cap {record.location_capacity}</span>}
+                    </div>
+
+                    {/* Footer: QR Attendance + icon-only Actions */}
+                    <div className="lecturer-mobile-card__footer">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {attendanceTag}
+                      </div>
+
+                      <div className="lecturer-mobile-card__actions">
+                        <Button
+                          className="lecturer-mobile-card__icon-btn"
+                          icon={<EyeOutlined />}
+                          aria-label="View details"
+                          title="View details"
+                          onClick={() => setSelectedSession(record)}
+                        />
+
+                        {!isCancelled && cancelMenuItems.length > 0 && (
+                          <Dropdown
+                            menu={{ items: cancelMenuItems }}
+                            trigger={['click']}
+                            disabled={cancellingId === record.booking_id || cancellingId === gId}
+                          >
+                            <Button
+                              className="lecturer-mobile-card__icon-btn"
+                              danger
+                              icon={<StopOutlined />}
+                              aria-label="Cancel session"
+                              title="Cancel session"
+                              loading={cancellingId === record.booking_id || cancellingId === gId}
+                            />
+                          </Dropdown>
+                        )}
+
+                        {isCancelled && (
+                          <Tag color="default" style={{ fontSize: 11, margin: 0 }}>Cancelled</Tag>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </Card>
 
       {/* Class Session Detail Modal */}

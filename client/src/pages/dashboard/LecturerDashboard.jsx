@@ -1,19 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import Table from '../../components/PortalTable';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Row, Col, Card, Statistic, Button, Empty, Popconfirm, Space, Typography, Tag, message , Table } from 'antd';
-import {
-  CalendarOutlined,
-  PlusOutlined,
-  CompassOutlined,
-  BookOutlined,
-  LaptopOutlined,
-  QrcodeOutlined,
-} from '@ant-design/icons';
+import { Row, Col, Card, Statistic, Button, Empty, Popconfirm, Space, Typography, Tag, message } from 'antd';
+import { PlusOutlined, LaptopOutlined, CheckOutlined, CloseOutlined, StopOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import BookRoomModal from '../booking/BookRoomModal';
 import WeeklyTimetable from '../../components/WeeklyTimetable';
 import StatusTag from '../../components/StatusTag';
 import { formatDateTime } from '../../utils/date';
+import { isBookingActive, isLoanActive } from '../../utils/activity';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { SkeletonDashboard } from '../../components/ui/skeleton';
+import './StudentDashboard.css';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -22,18 +20,22 @@ export default function LecturerDashboard() {
   const [myBookings, setMyBookings] = useState([]);
   const [myUsageLogs, setMyUsageLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [selectedSlotForBooking, setSelectedSlotForBooking] = useState(null);
   const [loanRequests, setLoanRequests] = useState([]);
   const [myLoanRequests, setMyLoanRequests] = useState([]);
   const [loanActionId, setLoanActionId] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     fetchLecturerData();
+    const timer = setInterval(() => { setNow(Date.now()); fetchLecturerData(true); }, 30000);
+    return () => clearInterval(timer);
   }, []);
 
-  async function fetchLecturerData() {
-    setLoading(true);
+  async function fetchLecturerData(silent = false) {
+    if (silent !== true) setLoading(true);
     try {
       const [res, loanRes, usageRes] = await Promise.all([
         fetch('/api/bookings', { credentials: 'include' }),
@@ -49,28 +51,28 @@ export default function LecturerDashboard() {
         setMyBookings(
           data.bookings
             .filter((b) => b.user_id === user?.user_id)
-            .sort((a, b) => new Date(b.start_time) - new Date(a.start_time))
+            .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.booking_id - b.booking_id)
         );
       }
       if (loanData.success) {
         setMyLoanRequests(
           loanData.loans
-            .filter((loan) => Number(loan.user_id) === Number(user?.user_id))
-            .sort((a, b) => new Date(b.created_at || b.expected_return_time) - new Date(a.created_at || a.expected_return_time))
+            .filter((loan) => Number(loan.user_id) === Number(user?.user_id) && isLoanActive(loan))
+            .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.loan_id - b.loan_id)
         );
         setLoanRequests(
           loanData.loans
             .filter(
               (loan) => loan.status === 'pending_lecturer' && Number(loan.lecturer_approver_id) === Number(user?.user_id)
             )
-            .sort((a, b) => new Date(b.created_at || b.expected_return_time) - new Date(a.created_at || a.expected_return_time))
+            .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.loan_id - b.loan_id)
         );
       }
       if (usageData.success) {
         setMyUsageLogs(
           (usageData.logs || [])
             .filter((log) => Number(log.user_id) === Number(user?.user_id))
-            .sort((a, b) => new Date(b.start_time) - new Date(a.start_time))
+            .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.booking_id - b.booking_id)
         );
       }
     } catch (err) {
@@ -116,103 +118,76 @@ export default function LecturerDashboard() {
     }
   }
 
-  const activeBookings = myBookings.filter((b) => b.status === 'approved' || b.status === 'pending');
+  const activeBookings = useMemo(
+    () => myBookings.filter((b) => isBookingActive(b, now) && (b.status === 'approved' || b.status === 'pending')),
+    [myBookings, now]
+  );
   const recurringBookings = myBookings.filter((b) => Boolean(b.recurrence_group_id || b.recurring_group_id));
   const verifiedAttendanceCount = myUsageLogs.filter((l) => ['on_time', 'late'].includes(l.attendance_status)).length;
 
+  if (loading && myBookings.length === 0 && myUsageLogs.length === 0) {
+    return showSkeleton ? <div style={{ padding: 24 }}><SkeletonDashboard /></div> : <div className="fms-loading-reserved-space" aria-busy="true" />;
+  }
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      {/* Welcome Banner */}
-      <Card
-        style={{
-          background: 'linear-gradient(135deg, #78350F 0%, #B45309 50%, #1E293B 100%)',
-          borderRadius: 16,
-          border: 'none',
-          boxShadow: '0 10px 25px rgba(180, 83, 9, 0.15)',
-        }}
-        bodyStyle={{ padding: '24px 28px' }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-          <div>
-            <div style={{ marginBottom: 6 }}>
-              <Tag color="gold" style={{ borderRadius: 12, fontWeight: 700, padding: '2px 10px', fontSize: 11 }}>
-                FSKTM Academic Faculty
-              </Tag>
-            </div>
-            <Title level={2} style={{ color: '#FFFFFF', margin: 0, fontWeight: 800, fontSize: 'clamp(18px, 4vw, 26px)', lineHeight: 1.25 }}>
-              {user?.name}
-            </Title>
-            <Paragraph style={{ color: '#FDE68A', margin: '4px 0 0 0', fontSize: 12 }}>
-              Staff ID: <strong style={{ color: '#FFFFFF', fontFamily: 'monospace' }}>{user?.matric_or_staff_id || '-'}</strong> • Scan the QR code inside your reserved lab/room to confirm lecture attendance.
-            </Paragraph>
+    <div className="student-dashboard">
+      <header className="student-dashboard-hero">
+        <div className="student-dashboard-intro">
+          <Title level={1} className="student-dashboard-title">Lecturer Overview</Title>
+          <Paragraph className="student-dashboard-subtitle">
+            Manage lab bookings, weekly timetable, and student equipment approvals
+          </Paragraph>
+          <div className="student-dashboard-meta">
+            <span>{user?.name}</span>
+            <span className="student-dashboard-id">Staff ID <span>{user?.matric_or_staff_id || '—'}</span></span>
+            <span>Scan room QR to confirm lecture attendance</span>
           </div>
-
-          <Space wrap size="small">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setIsBookModalOpen(true)}
-              style={{ background: '#D97706', borderColor: '#D97706', fontWeight: 700 }}
-            >
-              Book Lab / Room
-            </Button>
-            <Link to="/devices">
-              <Button icon={<LaptopOutlined />} style={{ fontWeight: 600 }}>
-                Borrow Devices
-              </Button>
-            </Link>
-            <Link to="/map">
-              <Button icon={<CompassOutlined />} style={{ fontWeight: 600 }}>
-                Floor Plan
-              </Button>
-            </Link>
-          </Space>
         </div>
-      </Card>
 
-      {/* Statistics - 4 Columns */}
-      <Row gutter={[12, 12]}>
-        <Col xs={12} sm={6}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 'clamp(10px, 2.5vw, 16px)' }}>
-            <Statistic
-              title={<span style={{ fontWeight: 600, color: '#64748B', fontSize: 'clamp(10px, 2.2vw, 13px)', lineHeight: 1.2, display: 'block' }}>Reservations</span>}
-              value={activeBookings.length}
-              valueStyle={{ fontSize: 'clamp(18px, 4vw, 24px)', fontWeight: 800 }}
-              prefix={<CalendarOutlined style={{ color: '#B45309' }} />}
-            />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 'clamp(10px, 2.5vw, 16px)' }}>
-            <Statistic
-              title={<span style={{ fontWeight: 600, color: '#64748B', fontSize: 'clamp(10px, 2.2vw, 13px)', lineHeight: 1.2, display: 'block' }}>Recurring</span>}
-              value={recurringBookings.length}
-              valueStyle={{ fontSize: 'clamp(18px, 4vw, 24px)', fontWeight: 800 }}
-              prefix={<BookOutlined style={{ color: '#1E3A8A' }} />}
-            />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 'clamp(10px, 2.5vw, 13px)' }}>
-            <Statistic
-              title={<span style={{ fontWeight: 600, color: '#64748B', fontSize: 'clamp(10px, 2.2vw, 13px)', lineHeight: 1.2, display: 'block' }}>Total Bookings</span>}
-              value={myBookings.length}
-              valueStyle={{ fontSize: 'clamp(18px, 4vw, 24px)', fontWeight: 800 }}
-              prefix={<CompassOutlined style={{ color: '#10B981' }} />}
-            />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 'clamp(10px, 2.5vw, 16px)' }}>
-            <Statistic
-              title={<span style={{ fontWeight: 600, color: '#64748B', fontSize: 'clamp(10px, 2.2vw, 13px)', lineHeight: 1.2, display: 'block' }}>QR Verified Attendance</span>}
-              value={verifiedAttendanceCount}
-              valueStyle={{ fontSize: 'clamp(18px, 4vw, 24px)', fontWeight: 800 }}
-              prefix={<QrcodeOutlined style={{ color: '#2563EB' }} />}
-            />
-          </Card>
-        </Col>
-      </Row>
+        <Space className="student-dashboard-actions" wrap size="small">
+          <Button
+            className="student-dashboard-primary"
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setIsBookModalOpen(true)}
+          >
+            Book lab or room
+          </Button>
+          <Link to="/devices">
+            <Button className="student-dashboard-secondary" icon={<LaptopOutlined />}>
+              Borrow devices
+            </Button>
+          </Link>
+          <Link className="student-dashboard-map-link" to="/map">
+            Floor map <span aria-hidden="true">→</span>
+          </Link>
+        </Space>
+      </header>
+
+      <section aria-label="Lecturer activity summary">
+        <Row gutter={[16, 16]}>
+          <Col xs={12} sm={6}>
+            <Card className="student-dashboard-stat-card" bordered={false}>
+              <Statistic className="student-dashboard-stat" title="Active reservations" value={activeBookings.length} />
+            </Card>
+          </Col>
+          <Col xs={12} sm={6}>
+            <Card className="student-dashboard-stat-card" bordered={false}>
+              <Statistic className="student-dashboard-stat" title="Recurring classes" value={recurringBookings.length} />
+            </Card>
+          </Col>
+          <Col xs={12} sm={6}>
+            <Card className="student-dashboard-stat-card" bordered={false}>
+              <Statistic className="student-dashboard-stat" title="Total bookings" value={myBookings.length} />
+            </Card>
+          </Col>
+          <Col xs={12} sm={6}>
+            <Card className="student-dashboard-stat-card" bordered={false}>
+              <Statistic className="student-dashboard-stat" title="QR verified sessions" value={verifiedAttendanceCount} />
+            </Card>
+          </Col>
+        </Row>
+      </section>
 
       <WeeklyTimetable
         bookings={myBookings}
@@ -226,54 +201,214 @@ export default function LecturerDashboard() {
       />
 
       {loanRequests.length > 0 && <Card
-        title={<Space><LaptopOutlined /><span>Device Loans Awaiting Your Approval</span><Tag color="blue">{loanRequests.length}</Tag></Space>}
+        title={
+          <Space size={8}>
+            <span className="student-dashboard-card-title">Device loans awaiting approval</span>
+            <Text type="secondary" style={{ fontSize: 13, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+              {loanRequests.length}
+            </Text>
+          </Space>
+        }
         bordered={false}
-        style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
       >
-        <Table
-          size="small"
-          rowKey="loan_id"
-          dataSource={loanRequests}
-          scroll={{ x: 680 }}
-          pagination={{ pageSize: 5, simple: true }}
-          locale={{ emptyText: <Empty description="No device requests need your approval" /> }}
-          columns={[
-            { title: 'Student', dataIndex: 'borrower_name', key: 'borrower_name', width: 155, render: (name, row) => <div><Text strong>{name}</Text><div style={{ color: '#64748B', fontSize: 12, whiteSpace: 'nowrap' }}>{row.matric_or_staff_id}</div></div> },
-            {
-              title: 'Device & Accessories', dataIndex: 'device_name', key: 'device_name', width: 210,
-              render: (name, row) => {
-                const selAcc = Array.isArray(row.selected_accessories) ? row.selected_accessories : [];
-                return <div><Text strong>{name}</Text>{selAcc.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>{selAcc.map((acc) => <Tag key={acc} color="geekblue" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px', borderRadius: 4 }}>+ {acc}</Tag>)}</div>}</div>;
+        {/* Desktop Table (md and above) */}
+        <div className="lecturer-table-desktop">
+          <Table
+            size="small"
+            rowKey="loan_id"
+            dataSource={loanRequests}
+            scroll={{ x: 680 }}
+            pagination={{ pageSize: 20, simple: true }}
+            locale={{ emptyText: <Empty description="No device requests need your approval" /> }}
+            columns={[
+              { title: 'Student', dataIndex: 'borrower_name', key: 'borrower_name', width: 155, render: (name, row) => <div><Text strong>{name}</Text><div style={{ color: '#6B7487', fontSize: 12, whiteSpace: 'nowrap', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{row.matric_or_staff_id}</div></div> },
+              {
+                title: 'Device & Accessories', dataIndex: 'device_name', key: 'device_name', width: 210,
+                render: (name, row) => {
+                  const selAcc = Array.isArray(row.selected_accessories) ? row.selected_accessories : [];
+                  return <div><Text strong>{name}</Text>{selAcc.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>{selAcc.map((acc) => <Tag key={acc} style={{ margin: 0, fontSize: 11, lineHeight: '18px', padding: '0 6px', borderRadius: 6, background: '#ECEFF4', border: 'none', color: '#4B5565' }}>{acc}</Tag>)}</div>}</div>;
+                },
               },
-            },
-            { title: 'Return By', dataIndex: 'expected_return_time', key: 'expected_return_time', width: 135, sorter: (a, b) => new Date(a.expected_return_time) - new Date(b.expected_return_time), defaultSortOrder: 'descend', render: (val) => <span style={{ whiteSpace: 'nowrap', fontSize: 12, fontFamily: 'monospace' }}>{formatDateTime(val)}</span> },
-            { title: 'Purpose', dataIndex: 'purpose', key: 'purpose', width: 140, ellipsis: true },
-            { title: 'Review', key: 'review', width: 155, render: (_, row) => <Space size={6}><Button size="small" type="primary" loading={loanActionId === row.loan_id} onClick={() => reviewLoan(row.loan_id, 'lecturer_approve')}>Approve</Button><Button size="small" danger loading={loanActionId === row.loan_id} onClick={() => reviewLoan(row.loan_id, 'reject')}>Reject</Button></Space> },
-          ]}
-        />
+              { title: 'Return By', dataIndex: 'expected_return_time', key: 'expected_return_time', width: 135, sorter: (a, b) => new Date(a.expected_return_time) - new Date(b.expected_return_time), render: (val) => <span style={{ whiteSpace: 'nowrap', fontSize: 12, fontFamily: 'monospace' }}>{formatDateTime(val)}</span> },
+              { title: 'Purpose', dataIndex: 'purpose', key: 'purpose', width: 140, ellipsis: true },
+              { title: 'Review', key: 'review', width: 155, render: (_, row) => <Space size={6}><Button size="small" type="primary" loading={loanActionId === row.loan_id} onClick={() => reviewLoan(row.loan_id, 'lecturer_approve')}>Approve</Button><Button size="small" danger loading={loanActionId === row.loan_id} onClick={() => reviewLoan(row.loan_id, 'reject')}>Reject</Button></Space> },
+            ]}
+          />
+        </div>
+
+        {/* Mobile Stacked Card List (below md) */}
+        <div className="lecturer-cards-mobile">
+          <div className="lecturer-card-list">
+            {loanRequests.map((row) => {
+              const selAcc = Array.isArray(row.selected_accessories) ? row.selected_accessories : [];
+              return (
+                <div key={row.loan_id} className="lecturer-mobile-card">
+                  <div className="lecturer-mobile-card__top">
+                    <div className="lecturer-mobile-card__title-group">
+                      <div className="lecturer-mobile-card__title">{row.borrower_name}</div>
+                      <div className="lecturer-mobile-card__sub">{row.matric_or_staff_id || '—'}</div>
+                    </div>
+                  </div>
+
+                  <div className="lecturer-mobile-card__meta-grid">
+                    <div className="lecturer-mobile-card__meta-item">
+                      <span className="lecturer-mobile-card__label">Device & Accessories</span>
+                      <span className="lecturer-mobile-card__value">{row.device_name}</span>
+                      {selAcc.length > 0 && (
+                        <div className="lecturer-mobile-card__tags">
+                          {selAcc.map((acc) => (
+                            <Tag key={acc} style={{ fontSize: 11, lineHeight: '18px', padding: '0 6px', borderRadius: 6, background: '#ECEFF4', border: 'none', color: '#4B5565' }}>
+                              {acc}
+                            </Tag>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="lecturer-mobile-card__meta-item">
+                      <span className="lecturer-mobile-card__label">Return By</span>
+                      <span className="lecturer-mobile-card__value lecturer-mobile-card__value--mono">
+                        {formatDateTime(row.expected_return_time)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {row.purpose && (
+                    <div className="lecturer-mobile-card__row">
+                      <span className="lecturer-mobile-card__label">Purpose</span>
+                      <span className="lecturer-mobile-card__value">{row.purpose}</span>
+                    </div>
+                  )}
+
+                  <div className="lecturer-mobile-card__footer">
+                    <span className="lecturer-mobile-card__label">Pending review</span>
+                    <div className="lecturer-mobile-card__actions">
+                      <Button
+                        className="lecturer-mobile-card__icon-btn"
+                        type="primary"
+                        icon={<CheckOutlined />}
+                        aria-label="Approve loan"
+                        title="Approve loan"
+                        loading={loanActionId === row.loan_id}
+                        onClick={() => reviewLoan(row.loan_id, 'lecturer_approve')}
+                      />
+                      <Button
+                        className="lecturer-mobile-card__icon-btn"
+                        danger
+                        icon={<CloseOutlined />}
+                        aria-label="Reject loan"
+                        title="Reject loan"
+                        loading={loanActionId === row.loan_id}
+                        onClick={() => reviewLoan(row.loan_id, 'reject')}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </Card>}
 
       {myLoanRequests.length > 0 && <Card
-        title={<Space><LaptopOutlined /><span>My Device Loan Requests</span><Tag color="blue">{myLoanRequests.length}</Tag></Space>}
+        title={
+          <Space size={8}>
+            <span className="student-dashboard-card-title">My device loan requests</span>
+            <Text type="secondary" style={{ fontSize: 13, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+              {myLoanRequests.length}
+            </Text>
+          </Space>
+        }
         bordered={false}
-        style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
       >
-        <Table
-          size="small"
-          rowKey="loan_id"
-          dataSource={myLoanRequests}
-          scroll={{ x: 600 }}
-          pagination={{ pageSize: 5, simple: true }}
-          columns={[
-            { title: 'Device', dataIndex: 'device_name', key: 'device_name', render: (name, row) => <div><Text strong>{name}</Text>{row.selected_accessories?.length > 0 && <div>{row.selected_accessories.map((item) => <Tag key={item} color="geekblue">{item}</Tag>)}</div>}</div> },
-            { title: 'Return By', dataIndex: 'expected_return_time', key: 'expected_return_time', render: (value) => <span style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{formatDateTime(value)}</span> },
-            { title: 'Status', dataIndex: 'status', key: 'status', render: (status) => <StatusTag status={status} /> },
-            { title: 'Purpose', dataIndex: 'purpose', key: 'purpose', ellipsis: true },
-            ...(myLoanRequests.some((loan) => ['pending', 'pending_lecturer', 'pending_technician'].includes(loan.status)) ? [
-              { title: 'Action', key: 'action', render: (_, row) => ['pending', 'pending_lecturer', 'pending_technician'].includes(row.status) && <Popconfirm title="Cancel device loan request?" description="The request will be withdrawn from approval." onConfirm={() => cancelMyLoan(row.loan_id)} okText="Cancel request" cancelText="Keep request" okButtonProps={{ danger: true }}><Button size="small" danger loading={loanActionId === row.loan_id}>Cancel</Button></Popconfirm> },
-            ] : []),
-          ]}
-        />
+        {/* Desktop Table (md and above) */}
+        <div className="lecturer-table-desktop">
+          <Table
+            size="small"
+            rowKey="loan_id"
+            dataSource={myLoanRequests}
+            scroll={{ x: 600 }}
+            pagination={{ pageSize: 20, simple: true }}
+            columns={[
+              { title: 'Device', dataIndex: 'device_name', key: 'device_name', render: (name, row) => <div><Text strong>{name}</Text>{row.selected_accessories?.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>{row.selected_accessories.map((item) => <Tag key={item} style={{ margin: 0, fontSize: 11, background: '#ECEFF4', border: 'none', color: '#4B5565' }}>{item}</Tag>)}</div>}</div> },
+              { title: 'Return By', dataIndex: 'expected_return_time', key: 'expected_return_time', render: (value) => <span style={{ whiteSpace: 'nowrap', fontSize: 12, fontFamily: 'monospace' }}>{formatDateTime(value)}</span> },
+              { title: 'Status', dataIndex: 'status', key: 'status', render: (status) => <StatusTag status={status} /> },
+              { title: 'Purpose', dataIndex: 'purpose', key: 'purpose', ellipsis: true },
+              ...(myLoanRequests.some((loan) => ['pending', 'pending_lecturer', 'pending_technician'].includes(loan.status)) ? [
+                { title: 'Action', key: 'action', render: (_, row) => ['pending', 'pending_lecturer', 'pending_technician'].includes(row.status) && <Popconfirm title="Cancel device loan request?" description="The request will be withdrawn from approval." onConfirm={() => cancelMyLoan(row.loan_id)} okText="Cancel request" cancelText="Keep request" okButtonProps={{ danger: true }}><Button size="small" danger loading={loanActionId === row.loan_id}>Cancel</Button></Popconfirm> },
+              ] : []),
+            ]}
+          />
+        </div>
+
+        {/* Mobile Stacked Card List (below md) */}
+        <div className="lecturer-cards-mobile">
+          <div className="lecturer-card-list">
+            {myLoanRequests.map((row) => {
+              const canCancel = ['pending', 'pending_lecturer', 'pending_technician'].includes(row.status);
+              return (
+                <div key={row.loan_id} className="lecturer-mobile-card">
+                  <div className="lecturer-mobile-card__top">
+                    <div className="lecturer-mobile-card__title-group">
+                      <div className="lecturer-mobile-card__title">{row.device_name}</div>
+                      {row.selected_accessories?.length > 0 && (
+                        <div className="lecturer-mobile-card__tags">
+                          {row.selected_accessories.map((item) => (
+                            <Tag key={item} style={{ fontSize: 11, background: '#ECEFF4', border: 'none', color: '#4B5565' }}>
+                              {item}
+                            </Tag>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <StatusTag status={row.status} />
+                  </div>
+
+                  <div className="lecturer-mobile-card__meta-grid">
+                    <div className="lecturer-mobile-card__meta-item">
+                      <span className="lecturer-mobile-card__label">Return By</span>
+                      <span className="lecturer-mobile-card__value lecturer-mobile-card__value--mono">
+                        {formatDateTime(row.expected_return_time)}
+                      </span>
+                    </div>
+
+                    {row.purpose && (
+                      <div className="lecturer-mobile-card__meta-item">
+                        <span className="lecturer-mobile-card__label">Purpose</span>
+                        <span className="lecturer-mobile-card__value">{row.purpose}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {canCancel && (
+                    <div className="lecturer-mobile-card__footer">
+                      <span className="lecturer-mobile-card__label">Awaiting approval</span>
+                      <div className="lecturer-mobile-card__actions">
+                        <Popconfirm
+                          title="Cancel device loan request?"
+                          description="The request will be withdrawn from approval."
+                          onConfirm={() => cancelMyLoan(row.loan_id)}
+                          okText="Cancel request"
+                          cancelText="Keep request"
+                          okButtonProps={{ danger: true }}
+                        >
+                          <Button
+                            className="lecturer-mobile-card__icon-btn"
+                            danger
+                            icon={<StopOutlined />}
+                            aria-label="Cancel request"
+                            title="Cancel request"
+                            loading={loanActionId === row.loan_id}
+                          />
+                        </Popconfirm>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </Card>}
 
       <BookRoomModal

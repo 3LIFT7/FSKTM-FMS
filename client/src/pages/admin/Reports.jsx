@@ -1,15 +1,14 @@
+import Table from '../../components/ResponsiveTable';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Card,
   Row,
   Col,
   Statistic,
-  Table,
   Tabs,
   Button,
   Typography,
   Space,
-  Spin,
   Tag,
   Input,
   Select,
@@ -42,6 +41,8 @@ import {
 import PageHeader from '../../components/PageHeader';
 import StatusTag from '../../components/StatusTag';
 import { formatDateTime, formatDate, formatTime } from '../../utils/date';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { Skeleton, SkeletonDashboardCard, SkeletonPageHeader, SkeletonTable } from '../../components/ui/skeleton';
 
 const { Text, Title, Paragraph } = Typography;
 
@@ -51,6 +52,7 @@ export default function Reports() {
   const [deviceLoans, setDeviceLoans] = useState([]);
   const [issueReports, setIssueReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
 
   // Active Tab
   const [activeTab, setActiveTab] = useState('rooms');
@@ -74,8 +76,8 @@ export default function Reports() {
     try {
       const [summaryRes, bookingsRes, loansRes, issuesRes] = await Promise.all([
         fetch('/api/admin/reports/summary', { credentials: 'include' }).then(r => r.json()).catch(() => ({ stats: {} })),
-        fetch('/api/bookings?include_maintenance=true', { credentials: 'include' }).then(r => r.json()).catch(() => ({ bookings: [] })),
-        fetch('/api/device-loans', { credentials: 'include' }).then(r => r.json()).catch(() => ({ loans: [] })),
+        fetch('/api/bookings?include_maintenance=true&include_history=true', { credentials: 'include' }).then(r => r.json()).catch(() => ({ bookings: [] })),
+        fetch('/api/device-loans?include_history=true', { credentials: 'include' }).then(r => r.json()).catch(() => ({ loans: [] })),
         fetch('/api/issues', { credentials: 'include' }).then(r => r.json()).catch(() => ({ reports: [] })),
       ]);
 
@@ -232,7 +234,7 @@ export default function Reports() {
       key: 'room',
       render: (_, r) => (
         <div>
-          <Text strong style={{ color: '#0F172A' }}>{r.location_name}</Text>
+          <Text strong style={{ color: 'var(--staff-text, #0F172A)' }}>{r.location_name}</Text>
           <div style={{ fontSize: 11, color: '#64748B' }}>
             {r.location_code} • {r.location_floor?.startsWith('Blok') ? r.location_floor : `Floor ${r.location_floor}`}
           </div>
@@ -312,7 +314,7 @@ export default function Reports() {
       key: 'device',
       render: (_, r) => (
         <div>
-          <Text strong style={{ color: '#0F172A' }}>{r.device_name}</Text>
+          <Text strong style={{ color: 'var(--staff-text, #0F172A)' }}>{r.device_name}</Text>
           <div style={{ fontSize: 11, color: '#64748B' }}>
             SN: <span style={{ fontFamily: 'monospace' }}>{r.serial_number}</span>
           </div>
@@ -390,7 +392,7 @@ export default function Reports() {
       key: 'target',
       render: (_, r) => (
         <div>
-          <Text strong style={{ color: '#0F172A' }}>
+          <Text strong style={{ color: 'var(--staff-text, #0F172A)' }}>
             {r.location_name || r.device_name || 'General Facility'}
           </Text>
           <div style={{ fontSize: 11, color: '#64748B' }}>
@@ -484,15 +486,14 @@ export default function Reports() {
       key: 'loan_count',
       sorter: (a, b) => Number(a.loan_count || 0) - Number(b.loan_count || 0),
       render: (count) => (
-        <Space direction="vertical" size={2}>
-          <Tag color="orange" style={{ fontWeight: 700, fontSize: 12 }}>
-            <FireOutlined style={{ marginRight: 4 }} />
-            {count || 0} Loans
-          </Tag>
-          <span style={{ fontSize: 10, color: '#64748B' }}>
-            {count > 3 ? 'High Student Demand' : 'Standard Utilization'}
-          </span>
-        </Space>
+        <div>
+          <Text style={{ fontWeight: 500, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+            {count || 0} loans
+          </Text>
+          <div style={{ fontSize: 12, color: 'var(--staff-text-muted)' }}>
+            {count > 3 ? 'High demand' : 'Standard utilization'}
+          </div>
+        </div>
       ),
     },
     {
@@ -506,26 +507,35 @@ export default function Reports() {
   // Most Common Equipment item for headline card
   const mostCommonEquipment = stats?.top_equipment?.[0] || null;
 
-  if (loading && !stats) {
+  if (showSkeleton && !stats) {
     return (
-      <div style={{ textAlign: 'center', padding: '100px 0' }}>
-        <Spin size="large" tip="Compiling comprehensive faculty requests & analytics..." />
+      <div className="reports-analytics-page fms-skeleton-dashboard" aria-busy="true" aria-label="Loading reports and analytics">
+        <SkeletonPageHeader />
+        <div className="fms-skeleton-dashboard-stats">
+          {Array.from({ length: 4 }, (_, index) => <SkeletonDashboardCard key={index} />)}
+        </div>
+        <div className="fms-skeleton-dashboard-panels">
+          <div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><SkeletonTable rows={5} columns={4} /></div>
+          <div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><Skeleton className="fms-skeleton-image" /></div>
+        </div>
+        <div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><SkeletonTable rows={6} columns={6} /></div>
       </div>
     );
   }
+  if (loading && !stats) return <div className="fms-loading-reserved-space" aria-busy="true" />;
 
   return (
     <div className="reports-analytics-page" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
         title="Reports & Analytics"
-        subtitle="Review facility bookings, equipment loans, issue reports, and usage trends."
+        subtitle="Review facility bookings, equipment loans, issue reports, and usage trends"
         extra={
           <Space>
             <Button icon={<DownloadOutlined />} onClick={exportCSV}>
               Export CSV
             </Button>
             <Button type="primary" icon={<ReloadOutlined />} onClick={fetchAllReportsData}>
-              Refresh Records
+              Refresh records
             </Button>
           </Space>
         }
@@ -535,66 +545,56 @@ export default function Reports() {
       <Row gutter={[16, 16]}>
         {/* 1. Room Reservation Requests */}
         <Col xs={24} sm={12} lg={6}>
-          <Card bordered={false} style={{ borderRadius: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', height: '100%' }}>
+          <Card bordered={false} style={{ height: '100%' }}>
             <Statistic
-              title={<span style={{ fontWeight: 700, color: '#64748B', fontSize: 12 }}>Room Reservation Requests</span>}
+              title={<span style={{ fontWeight: 400, color: 'var(--staff-text-secondary)', fontSize: 13 }}>Room reservation requests</span>}
               value={stats?.bookings?.total_bookings || roomBookings.length}
-              suffix="Requests"
-              prefix={<CalendarOutlined style={{ color: '#1E3A8A' }} />}
-              valueStyle={{ color: '#1E3A8A', fontWeight: 800, fontSize: 24 }}
+              valueStyle={{ color: 'var(--staff-text)', fontWeight: 500, fontSize: 28, fontVariantNumeric: 'tabular-nums' }}
             />
-            <div style={{ fontSize: 11, color: '#64748B', marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <Tag color="warning" style={{ margin: 0, fontSize: 10 }}>{stats?.bookings?.pending_bookings || 0} Pending</Tag>
-              <Tag color="success" style={{ margin: 0, fontSize: 10 }}>{stats?.bookings?.approved_bookings || 0} Approved</Tag>
+            <div style={{ fontSize: 12, color: 'var(--staff-text-muted)', marginTop: 8 }}>
+              {stats?.bookings?.pending_bookings || 0} pending · {stats?.bookings?.approved_bookings || 0} approved
             </div>
           </Card>
         </Col>
 
         {/* 2. Equipment Loan Requests */}
         <Col xs={24} sm={12} lg={6}>
-          <Card bordered={false} style={{ borderRadius: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', height: '100%' }}>
+          <Card bordered={false} style={{ height: '100%' }}>
             <Statistic
-              title={<span style={{ fontWeight: 700, color: '#64748B', fontSize: 12 }}>Equipment Loan Requests</span>}
+              title={<span style={{ fontWeight: 400, color: 'var(--staff-text-secondary)', fontSize: 13 }}>Equipment loan requests</span>}
               value={stats?.device_loans?.total_loans || deviceLoans.length}
-              suffix="Loans"
-              prefix={<LaptopOutlined style={{ color: '#0284C7' }} />}
-              valueStyle={{ color: '#0284C7', fontWeight: 800, fontSize: 24 }}
+              valueStyle={{ color: 'var(--staff-text)', fontWeight: 500, fontSize: 28, fontVariantNumeric: 'tabular-nums' }}
             />
-            <div style={{ fontSize: 11, color: '#64748B', marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <Tag color="processing" style={{ margin: 0, fontSize: 10 }}>{stats?.devices?.checked_out_devices || 0} Borrowed</Tag>
-              <Tag color="success" style={{ margin: 0, fontSize: 10 }}>{stats?.devices?.available_devices || 0} In Stock</Tag>
+            <div style={{ fontSize: 12, color: 'var(--staff-text-muted)', marginTop: 8 }}>
+              {stats?.devices?.checked_out_devices || 0} borrowed · {stats?.devices?.available_devices || 0} in stock
             </div>
           </Card>
         </Col>
 
         {/* 3. Damage & Breakdown Reports */}
         <Col xs={24} sm={12} lg={6}>
-          <Card bordered={false} style={{ borderRadius: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', height: '100%' }}>
+          <Card bordered={false} style={{ height: '100%' }}>
             <Statistic
-              title={<span style={{ fontWeight: 700, color: '#64748B', fontSize: 12 }}>Damage & Breakdown Reports</span>}
+              title={<span style={{ fontWeight: 400, color: 'var(--staff-text-secondary)', fontSize: 13 }}>Damage & breakdown reports</span>}
               value={stats?.issues?.total_reports || issueReports.length}
-              suffix="Reports"
-              prefix={<AlertOutlined style={{ color: '#DC2626' }} />}
-              valueStyle={{ color: '#DC2626', fontWeight: 800, fontSize: 24 }}
+              valueStyle={{ color: 'var(--staff-text)', fontWeight: 500, fontSize: 28, fontVariantNumeric: 'tabular-nums' }}
             />
-            <div style={{ fontSize: 11, color: '#64748B', marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <Tag color="error" style={{ margin: 0, fontSize: 10 }}>{stats?.issues?.open_reports || 0} Open</Tag>
-              <Tag color="warning" style={{ margin: 0, fontSize: 10 }}>{stats?.issues?.in_progress_reports || 0} In Progress</Tag>
+            <div style={{ fontSize: 12, color: 'var(--staff-text-muted)', marginTop: 8 }}>
+              {stats?.issues?.open_reports || 0} open · {stats?.issues?.in_progress_reports || 0} in progress
             </div>
           </Card>
         </Col>
 
         {/* 4. Most Common Equipment Headline */}
         <Col xs={24} sm={12} lg={6}>
-          <Card bordered={false} style={{ borderRadius: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', height: '100%' }}>
+          <Card bordered={false} style={{ height: '100%' }}>
             <Statistic
-              title={<span style={{ fontWeight: 700, color: '#64748B', fontSize: 12 }}>Most Common Equipment</span>}
+              title={<span style={{ fontWeight: 400, color: 'var(--staff-text-secondary)', fontSize: 13 }}>Top requested equipment</span>}
               value={mostCommonEquipment?.name || 'VR Headset Kit'}
-              prefix={<TrophyOutlined style={{ color: '#F59E0B' }} />}
-              valueStyle={{ color: '#D97706', fontWeight: 800, fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              valueStyle={{ color: 'var(--staff-text)', fontWeight: 500, fontSize: 18, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.5 }}
             />
-            <div style={{ fontSize: 11, color: '#92400E', marginTop: 6 }}>
-              <strong>{mostCommonEquipment?.loan_count || 0} requests</strong> • {mostCommonEquipment?.category || 'Specialized Hardware'}
+            <div style={{ fontSize: 12, color: 'var(--staff-text-muted)', marginTop: 8 }}>
+              <span style={{ fontWeight: 500, color: 'var(--staff-text)' }}>{mostCommonEquipment?.loan_count || 0} requests</span> · {mostCommonEquipment?.category || 'Specialized hardware'}
             </div>
           </Card>
         </Col>
@@ -605,30 +605,26 @@ export default function Reports() {
         {/* Most Common Equipment Summary Description */}
         <Col xs={24} lg={12}>
           <Card
-            title={
-              <Space>
-                <FireOutlined style={{ color: '#EA580C' }} />
-                <span style={{ fontWeight: 700 }}>Most Common & Demanded Equipment</span>
-              </Space>
-            }
+            title={<span style={{ fontWeight: 500 }}>Most requested equipment</span>}
             bordered={false}
-            style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', height: '100%' }}
+            style={{ height: '100%' }}
           >
-            <Paragraph style={{ fontSize: 12, color: '#64748B', marginBottom: 12 }}>
-              Ranking of faculty lab hardware and portable equipment requested most frequently by students and lecturers:
+            <Paragraph style={{ fontSize: 13, color: 'var(--staff-text-secondary)', marginBottom: 12 }}>
+              Ranking of lab hardware and portable equipment requested most frequently
             </Paragraph>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {(stats?.top_equipment || []).slice(0, 4).map((item, idx) => (
                 <div
                   key={item.device_id || idx}
                   style={{
                     padding: '10px 14px',
-                    borderRadius: 10,
-                    background: '#F8FAFC',
-                    border: '1px solid #E2E8F0',
+                    borderRadius: 8,
+                    background: 'var(--staff-surface-subtle, #F8FAFC)',
+                    border: '1px solid var(--staff-border, rgba(15, 23, 42, 0.08))',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 12,
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -636,11 +632,12 @@ export default function Reports() {
                       style={{
                         width: 24,
                         height: 24,
-                        borderRadius: '50%',
-                        background: idx === 0 ? '#FEF08A' : idx === 1 ? '#E2E8F0' : '#F1F5F9',
-                        color: idx === 0 ? '#854D0E' : '#475569',
-                        fontWeight: 800,
-                        fontSize: 11,
+                        borderRadius: 6,
+                        background: idx === 0 ? 'var(--staff-accent-bg)' : 'var(--staff-surface-elevated, #F1F5F9)',
+                        color: idx === 0 ? 'var(--staff-accent)' : 'var(--staff-text-secondary)',
+                        fontWeight: 500,
+                        fontSize: 12,
+                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -649,15 +646,15 @@ export default function Reports() {
                       {idx + 1}
                     </span>
                     <div>
-                      <Text strong style={{ fontSize: 12, color: '#1E293B' }}>{item.name}</Text>
-                      <div style={{ fontSize: 10, color: '#64748B' }}>
-                        {item.category} • SN: {item.serial_number}
+                      <Text style={{ fontSize: 13, fontWeight: 500, color: 'var(--staff-text)' }}>{item.name}</Text>
+                      <div style={{ fontSize: 12, color: 'var(--staff-text-muted)' }}>
+                        {item.category} · SN: {item.serial_number}
                       </div>
                     </div>
                   </div>
-                  <Tag color="orange" style={{ fontWeight: 700, margin: 0 }}>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--staff-text)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', whiteSpace: 'nowrap' }}>
                     {item.loan_count || 0} loans
-                  </Tag>
+                  </span>
                 </div>
               ))}
             </div>
@@ -667,41 +664,37 @@ export default function Reports() {
         {/* Most Utilized Facility Rooms & Frequent Breakdown Hotspots */}
         <Col xs={24} lg={12}>
           <Card
-            title={
-              <Space>
-                <CompassOutlined style={{ color: '#1E3A8A' }} />
-                <span style={{ fontWeight: 700 }}>High-Demand Facility Rooms & Breakdown Hotspots</span>
-              </Space>
-            }
+            title={<span style={{ fontWeight: 500 }}>High-demand rooms & hotspots</span>}
             bordered={false}
-            style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', height: '100%' }}
+            style={{ height: '100%' }}
           >
-            <Paragraph style={{ fontSize: 12, color: '#64748B', marginBottom: 12 }}>
-              Top facilities with highest booking demand and recurring maintenance breakdown patterns:
+            <Paragraph style={{ fontSize: 13, color: 'var(--staff-text-secondary)', marginBottom: 12 }}>
+              Facilities with highest booking demand and maintenance activity
             </Paragraph>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {(stats?.top_facilities || []).slice(0, 4).map((room, idx) => (
                 <div
                   key={room.location_id || idx}
                   style={{
                     padding: '10px 14px',
-                    borderRadius: 10,
-                    background: '#F0F9FF',
-                    border: '1px solid #BAE6FD',
+                    borderRadius: 8,
+                    background: 'var(--staff-surface-subtle, #F8FAFC)',
+                    border: '1px solid var(--staff-border, rgba(15, 23, 42, 0.08))',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 12,
                   }}
                 >
                   <div>
-                    <Text strong style={{ fontSize: 12, color: '#0369A1' }}>{room.name}</Text>
-                    <div style={{ fontSize: 10, color: '#0284C7' }}>
-                      {room.code} • {room.floor?.startsWith('Blok') ? room.floor : `Floor ${room.floor}`} • {room.capacity} seats
+                    <Text style={{ fontSize: 13, fontWeight: 500, color: 'var(--staff-text)' }}>{room.name}</Text>
+                    <div style={{ fontSize: 12, color: 'var(--staff-text-muted)' }}>
+                      {room.code} · {room.floor?.startsWith('Blok') ? room.floor : `Floor ${room.floor}`} · {room.capacity} seats
                     </div>
                   </div>
-                  <Tag color="blue" style={{ fontWeight: 700, margin: 0 }}>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--staff-accent)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', whiteSpace: 'nowrap' }}>
                     {room.booking_count || 0} bookings
-                  </Tag>
+                  </span>
                 </div>
               ))}
             </div>
@@ -710,7 +703,7 @@ export default function Reports() {
       </Row>
 
       {/* Main Request Record Log Section with Tabs */}
-      <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <Card bordered={false}>
         <Tabs
           activeKey={activeTab}
           onChange={setActiveTab}
@@ -740,9 +733,9 @@ export default function Reports() {
                     </Col>
                     <Col xs={24} md={12} style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                       <Select
+                        className="staff-filter-select"
                         value={roomStatusFilter}
                         onChange={setRoomStatusFilter}
-                        style={{ width: 170 }}
                         options={[
                           { value: 'all', label: 'All Statuses' },
                           { value: 'approved', label: 'Approved Only' },
@@ -759,7 +752,7 @@ export default function Reports() {
                     dataSource={filteredRoomBookings}
                     columns={roomBookingColumns}
                     rowKey="booking_id"
-                    pagination={{ pageSize: 8, showTotal: (t) => `Total ${t} room reservation requests` }}
+                    pagination={{ pageSize: 20, showTotal: (t) => `Total ${t} room reservation requests` }}
                     size="small"
                     locale={{ emptyText: <Empty description="No room reservation requests found matching criteria" /> }}
                   />
@@ -792,9 +785,9 @@ export default function Reports() {
                     </Col>
                     <Col xs={24} md={12} style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                       <Select
+                        className="staff-filter-select"
                         value={loanStatusFilter}
                         onChange={setLoanStatusFilter}
-                        style={{ width: 170 }}
                         options={[
                           { value: 'all', label: 'All Statuses' },
                           { value: 'checked_out', label: 'Checked Out' },
@@ -812,7 +805,7 @@ export default function Reports() {
                     dataSource={filteredDeviceLoans}
                     columns={deviceLoanColumns}
                     rowKey="loan_id"
-                    pagination={{ pageSize: 8, showTotal: (t) => `Total ${t} equipment loan requests` }}
+                    pagination={{ pageSize: 20, showTotal: (t) => `Total ${t} equipment loan requests` }}
                     size="small"
                     locale={{ emptyText: <Empty description="No equipment loan requests found matching criteria" /> }}
                   />
@@ -845,9 +838,9 @@ export default function Reports() {
                     </Col>
                     <Col xs={24} md={12} style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                       <Select
+                        className="staff-filter-select"
                         value={issueStatusFilter}
                         onChange={setIssueStatusFilter}
-                        style={{ width: 170 }}
                         options={[
                           { value: 'all', label: 'All Statuses' },
                           { value: 'open', label: 'Open Tickets' },
@@ -864,7 +857,7 @@ export default function Reports() {
                     dataSource={filteredIssueReports}
                     columns={issueReportColumns}
                     rowKey="report_id"
-                    pagination={{ pageSize: 8, showTotal: (t) => `Total ${t} damage reports` }}
+                    pagination={{ pageSize: 20, showTotal: (t) => `Total ${t} damage reports` }}
                     size="small"
                     locale={{ emptyText: <Empty description="No damage or breakdown reports found matching criteria" /> }}
                   />
@@ -897,7 +890,7 @@ export default function Reports() {
                     dataSource={stats?.top_equipment || []}
                     columns={topEquipmentColumns}
                     rowKey="device_id"
-                    pagination={{ pageSize: 6 }}
+                    pagination={{ pageSize: 20 }}
                     size="small"
                     locale={{ emptyText: <Empty description="No equipment records compiled yet" /> }}
                   />

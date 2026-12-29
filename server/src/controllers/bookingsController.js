@@ -88,6 +88,7 @@ function sanitizeBookingForRequester(row, currentUser) {
     course_name: row.course_name,
     status: row.status,
     created_at: row.created_at,
+    archived_at: row.archived_at,
     location_name: row.location_name,
     location_code: row.location_code,
     location_floor: row.location_floor,
@@ -112,7 +113,7 @@ async function getBookingLecturers(req, res) {
 // GET /api/bookings
 async function getBookings(req, res) {
   try {
-    const { startDate, endDate, location_id, floor, include_maintenance, status, user_id } = req.query;
+    const { startDate, endDate, location_id, floor, include_maintenance, status, user_id, include_history } = req.query;
     const currentUser = req.user || null;
     const isStaff = Boolean(currentUser && ['technician', 'manager'].includes(currentUser.role));
 
@@ -138,6 +139,7 @@ async function getBookings(req, res) {
         b.approved_by,
         b.rejection_reason,
         b.created_at,
+        b.archived_at,
         l.name AS location_name,
         l.code AS location_code,
         l.floor AS location_floor,
@@ -155,6 +157,8 @@ async function getBookings(req, res) {
       WHERE 1=1
     `;
     const params = [];
+
+    if (include_history !== 'true') sql += ' AND b.archived_at IS NULL';
 
     if (include_maintenance !== 'true' || !isStaff) {
       sql += ` AND l.status != 'maintenance'`;
@@ -194,7 +198,7 @@ async function getBookings(req, res) {
       sql += ` AND b.user_id = $${params.length}`;
     }
 
-    sql += ' ORDER BY b.start_time DESC, b.created_at DESC';
+    sql += ' ORDER BY b.created_at ASC, b.booking_id ASC';
 
     const result = await query(sql, params);
     const bookings = result.rows.map((row) => sanitizeBookingForRequester(row, currentUser));
@@ -478,7 +482,8 @@ async function updateBookingStatus(req, res) {
          FROM location_bookings b
          JOIN locations l ON b.location_id = l.location_id
          JOIN users u ON b.user_id = u.user_id
-         WHERE b.booking_id = $1`,
+         WHERE b.booking_id = $1
+         FOR UPDATE OF b`,
         [id]
       );
 
@@ -489,6 +494,11 @@ async function updateBookingStatus(req, res) {
       }
 
       const booking = existingRes.rows[0];
+      if (booking.archived_at || (action === 'approve' && new Date(booking.end_time).getTime() <= Date.now())) {
+        const err = new Error('This booking has ended.');
+        err.status = 409;
+        throw err;
+      }
 
       // User cancelling their own booking or staff cancelling
       if (action === 'cancel') {
@@ -533,7 +543,7 @@ async function updateBookingStatus(req, res) {
           const seriesBookings = await tx.query(
             `SELECT booking_id, start_time, end_time, purpose, status
              FROM location_bookings
-             WHERE recurrence_group_id = $1 AND status != 'cancelled'`,
+             WHERE recurrence_group_id = $1 AND status != 'cancelled' AND archived_at IS NULL AND end_time > CURRENT_TIMESTAMP`,
             [booking.recurrence_group_id]
           );
 
@@ -583,7 +593,7 @@ async function updateBookingStatus(req, res) {
           const updateRes = await tx.query(
             `UPDATE location_bookings
              SET status = 'approved', approved_by = $1, rejection_reason = NULL
-             WHERE recurrence_group_id = $2 AND status != 'cancelled'
+             WHERE recurrence_group_id = $2 AND status != 'cancelled' AND archived_at IS NULL AND end_time > CURRENT_TIMESTAMP
              RETURNING *`,
             [staffId, booking.recurrence_group_id]
           );
@@ -684,7 +694,7 @@ async function updateBookingStatus(req, res) {
         const updateRes = await tx.query(
           `UPDATE location_bookings
            SET status = 'rejected', approved_by = $1, rejection_reason = $2
-           WHERE recurrence_group_id = $3
+           WHERE recurrence_group_id = $3 AND archived_at IS NULL AND end_time > CURRENT_TIMESTAMP
            RETURNING *`,
           [staffId, reason || 'Semester recurring request was not approved by administration.', booking.recurrence_group_id]
         );
@@ -846,12 +856,12 @@ async function toggleRecurringSeries(req, res) {
         await tx.query(
           `UPDATE location_bookings
            SET status = 'cancelled', series_status = 'paused', rejection_reason = 'Series paused by lecturer'
-           WHERE recurrence_group_id = $1
+           WHERE recurrence_group_id = $1 AND archived_at IS NULL
              AND start_time > $2
              AND status IN ('pending', 'approved')`,
           [groupId, now]
         );
-        await tx.query(`UPDATE location_bookings SET series_status = 'paused' WHERE recurrence_group_id = $1`, [groupId]);
+        await tx.query(`UPDATE location_bookings SET series_status = 'paused' WHERE recurrence_group_id = $1 AND archived_at IS NULL`, [groupId]);
 
         return {
           success: true,
@@ -895,10 +905,10 @@ async function toggleRecurringSeries(req, res) {
            SET status = CASE WHEN approved_by IS NOT NULL THEN 'approved' ELSE 'pending' END,
                series_status = 'active',
                rejection_reason = NULL
-           WHERE recurrence_group_id = $1 AND start_time > $2`,
+           WHERE recurrence_group_id = $1 AND archived_at IS NULL AND start_time > $2`,
           [groupId, now]
         );
-        await tx.query(`UPDATE location_bookings SET series_status = 'active' WHERE recurrence_group_id = $1`, [groupId]);
+        await tx.query(`UPDATE location_bookings SET series_status = 'active' WHERE recurrence_group_id = $1 AND archived_at IS NULL`, [groupId]);
 
         return {
           success: true,
@@ -911,10 +921,10 @@ async function toggleRecurringSeries(req, res) {
         await tx.query(
           `UPDATE location_bookings
            SET status = 'cancelled', series_status = 'cancelled', rejection_reason = 'Series permanently cancelled'
-           WHERE recurrence_group_id = $1 AND start_time > $2`,
+           WHERE recurrence_group_id = $1 AND archived_at IS NULL AND start_time > $2`,
           [groupId, now]
         );
-        await tx.query(`UPDATE location_bookings SET series_status = 'cancelled' WHERE recurrence_group_id = $1`, [groupId]);
+        await tx.query(`UPDATE location_bookings SET series_status = 'cancelled' WHERE recurrence_group_id = $1 AND archived_at IS NULL`, [groupId]);
 
         return {
           success: true,

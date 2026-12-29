@@ -1,32 +1,5 @@
 const { query } = require('../config/db');
-
-function parseAccessories(val) {
-  if (!val) return [];
-  if (Array.isArray(val)) {
-    return val.map((item) => String(item).trim()).filter(Boolean);
-  }
-  if (typeof val === 'string') {
-    const trimmed = val.trim();
-    if (!trimmed) return [];
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (Array.isArray(parsed)) {
-        return parsed.map((item) => String(item).trim()).filter(Boolean);
-      }
-    } catch (_) {
-      return trimmed
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean);
-    }
-  }
-  return [];
-}
-
-function serializeAccessories(val) {
-  const arr = parseAccessories(val);
-  return arr.length > 0 ? JSON.stringify(arr) : null;
-}
+const { parseAccessories, serializeAccessories } = require('../utils/accessories');
 
 function formatDeviceRow(row, isStaff = true) {
   if (!row) return row;
@@ -179,7 +152,7 @@ async function getDeviceById(req, res) {
        LEFT JOIN users lecturer_approver ON dl.lecturer_approved_by = lecturer_approver.user_id
        LEFT JOIN users technician ON dl.approved_by = technician.user_id
        WHERE dl.device_id = $1
-       ORDER BY dl.created_at DESC`,
+       ORDER BY dl.created_at ASC, dl.loan_id ASC`,
       [id]
     );
 
@@ -431,7 +404,7 @@ async function deleteDevice(req, res) {
     const { id } = req.params;
 
     const activeLoan = await query(
-      `SELECT loan_id FROM device_bookings WHERE device_id = $1 AND status IN ('approved', 'checked_out')`,
+      `SELECT loan_id FROM device_bookings WHERE device_id = $1 AND archived_at IS NULL AND status IN ('approved', 'checked_out')`,
       [id]
     );
     if (activeLoan.rows.length > 0) {
@@ -456,6 +429,7 @@ async function deleteDevice(req, res) {
 }
 
 module.exports = {
+  formatDeviceRow,
   getAllDevices,
   getDeviceById,
   createDevice,

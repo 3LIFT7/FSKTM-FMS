@@ -429,6 +429,7 @@ async function deleteLabUsageLog(req, res) {
 }
 
 module.exports = {
+  computeBookingAttendanceState,
   getLabUsageLogs,
   checkInViaQr,
   deleteLabUsageLog,

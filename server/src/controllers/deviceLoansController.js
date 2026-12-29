@@ -1,5 +1,6 @@
 const { query, withTransaction } = require('../config/db');
 const { createUserNotification } = require('./notificationsController');
+const { parseAccessories, serializeAccessories } = require('../utils/accessories');
 
 const VALID_RETURN_CONDITIONS = new Set([
   'Excellent',
@@ -20,34 +21,6 @@ const CONDITION_DEFAULT_RATING = {
   'Missing accessory': 2,
   Damaged: 1,
 };
-
-function parseAccessories(val) {
-  if (!val) return [];
-  if (Array.isArray(val)) {
-    return val.map((item) => String(item).trim()).filter(Boolean);
-  }
-  if (typeof val === 'string') {
-    const trimmed = val.trim();
-    if (!trimmed) return [];
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (Array.isArray(parsed)) {
-        return parsed.map((item) => String(item).trim()).filter(Boolean);
-      }
-    } catch (_) {
-      return trimmed
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean);
-    }
-  }
-  return [];
-}
-
-function serializeAccessories(val) {
-  const arr = parseAccessories(val);
-  return arr.length > 0 ? JSON.stringify(arr) : null;
-}
 
 function formatLoanRow(row, isStaff = true) {
   if (!row) return row;
@@ -83,7 +56,7 @@ async function getLecturers(req, res) {
 // GET /api/device-loans
 async function getDeviceLoans(req, res) {
   try {
-    const { status, overdue, user_id } = req.query;
+    const { status, overdue, user_id, include_history } = req.query;
     const currentUser = req.user;
     const isStaff = ['technician', 'manager'].includes(currentUser.role);
 
@@ -108,6 +81,7 @@ async function getDeviceLoans(req, res) {
         dl.device_review,
         dl.rated_at,
         dl.created_at,
+        dl.archived_at,
         d.name AS device_name,
         d.category AS device_category,
         d.serial_number,
@@ -139,6 +113,8 @@ async function getDeviceLoans(req, res) {
     `;
     const params = [];
 
+    if (include_history !== 'true') sql += ' AND dl.archived_at IS NULL';
+
     if (currentUser.role === 'student') {
       params.push(currentUser.user_id);
       sql += ` AND dl.user_id = $${params.length}`;
@@ -159,7 +135,7 @@ async function getDeviceLoans(req, res) {
       sql += ` AND dl.status = 'checked_out' AND dl.expected_return_time < CURRENT_TIMESTAMP`;
     }
 
-    sql += ' ORDER BY dl.created_at DESC';
+    sql += ' ORDER BY dl.created_at ASC, dl.loan_id ASC';
 
     const result = await query(sql, params);
     const loans = result.rows.map((r) => formatLoanRow(r, isStaff));
@@ -413,6 +389,11 @@ async function updateLoanStatus(req, res) {
       }
 
       const loan = loanRes.rows[0];
+      if (loan.archived_at || (['approve', 'lecturer_approve'].includes(action) && new Date(loan.expected_return_time).getTime() <= Date.now())) {
+        const err = new Error('This device request has ended.');
+        err.status = 409;
+        throw err;
+      }
       // Lock the device row as well
       const devLockRes = await tx.query(
         `SELECT device_id, name, status FROM devices WHERE device_id = $1 FOR UPDATE`,
@@ -504,7 +485,7 @@ async function updateLoanStatus(req, res) {
         // Ensure no other loan for this device is already approved or checked_out
         const competingLoan = await tx.query(
           `SELECT loan_id FROM device_bookings
-           WHERE device_id = $1 AND loan_id != $2 AND status IN ('approved', 'checked_out')`,
+           WHERE device_id = $1 AND loan_id != $2 AND archived_at IS NULL AND status IN ('approved', 'checked_out')`,
           [loan.device_id, id]
         );
         if (competingLoan.rows.length > 0) {
@@ -626,6 +607,7 @@ async function updateLoanStatus(req, res) {
         await tx.query(
           `UPDATE device_bookings
            SET status = 'returned',
+               archived_at = CURRENT_TIMESTAMP,
                actual_return_time = CURRENT_TIMESTAMP,
                return_condition = COALESCE($2, return_condition),
                return_notes = COALESCE($3, return_notes),
@@ -750,6 +732,7 @@ async function rateReturnedLoan(req, res) {
 }
 
 module.exports = {
+  formatLoanRow,
   getLecturers,
   getDeviceLoans,
   requestDeviceLoan,

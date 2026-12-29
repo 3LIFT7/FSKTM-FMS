@@ -1,17 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Button, Input, Select, Image, Space, Typography, Row, Col, Empty, message, Modal, Form , Table } from 'antd';
-import {
-  AlertOutlined,
-  PlusOutlined,
-  SearchOutlined,
-  FilterOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons';
+import Table from '../../components/ResponsiveTable';
+import { useState, useEffect, useMemo } from 'react';
+import { Card, Button, Input, Select, Image, Space, Typography, Row, Col, Empty, message, Modal, Form } from 'antd';
+import { PlusOutlined, SearchOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import NewIssueModal from './NewIssueModal';
 import StatusTag from '../../components/StatusTag';
 import PageHeader from '../../components/PageHeader';
 import { formatDateTime } from '../../utils/date';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { skeletonTableLoading } from '../../components/ui/skeleton';
 
 const { Text } = Typography;
 
@@ -19,6 +16,7 @@ export default function IssueList() {
   const { user, isStaff } = useAuth();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -182,13 +180,13 @@ export default function IssueList() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="student-portal-page student-portal-issues" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
-        title="Damage & Breakdown Reporte"
+        title="Damage & Breakdown Reports"
         subtitle={
           isStaff
-            ? 'Operational queue for campus maintenance technicians to manage and resolve reported damages.'
-            : 'Report facility damages, broken laboratory computers, projectors, and track resolution.'
+            ? 'Operational queue for campus maintenance technicians to manage and resolve reported damages'
+            : 'Report facility damages, broken lab computers, or projectors and track resolution'
         }
         extra={
           <Space>
@@ -197,25 +195,23 @@ export default function IssueList() {
             </Button>
             <Button
               type="primary"
-              danger
               icon={<PlusOutlined />}
               onClick={() => setIsNewModalOpen(true)}
-              style={{ fontWeight: 600 }}
             >
-              Report Breakdown
+              Report breakdown
             </Button>
           </Space>
         }
       />
 
-      <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <Card bordered={false}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Filters */}
           <Row gutter={[16, 16]}>
             <Col xs={24} md={12}>
               <Input
-                prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
-                placeholder="Search tickets by description, location, or reporter..."
+                prefix={<SearchOutlined style={{ color: '#6B7487' }} />}
+                placeholder="Search tickets"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 allowClear
@@ -248,8 +244,8 @@ export default function IssueList() {
             dataSource={filteredReports}
             columns={columns}
             rowKey="report_id"
-            loading={loading}
-            pagination={{ pageSize: 8 }}
+            loading={skeletonTableLoading(showSkeleton, 6, 7)}
+            pagination={{ pageSize: 20 }}
             locale={{ emptyText: <Empty description="No breakdown tickets found" /> }}
             size="small"
           />

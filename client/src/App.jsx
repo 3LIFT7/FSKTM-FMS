@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -31,26 +31,24 @@ import LabUsageLogs from './pages/admin/LabUsageLogs';
 import ClassroomFeedbackPage from './pages/feedback/ClassroomFeedbackPage';
 import { getDashboardForRole } from './utils/navigation';
 
-import { Spin } from 'antd';
+import useDelayedLoading from './hooks/useDelayedLoading';
+import { SkeletonDashboard } from './components/ui/skeleton';
 
-function RootRedirect() {
+export function RootRedirect() {
   const { user, loading } = useAuth();
+  const showSkeleton = useDelayedLoading(loading);
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F8FAFC' }}>
-        <Spin size="large" tip="Loading FSKTM FMS..." />
-      </div>
+      showSkeleton ? <div style={{ minHeight: '100vh', padding: 24 }}><SkeletonDashboard /></div> : <div className="fms-loading-reserved-space" aria-busy="true" aria-label="Loading FSKTM FMS" />
     );
   }
   if (!user) return <Navigate to="/login" replace />;
   return <Navigate to={getDashboardForRole(user.role)} replace />;
 }
 
-export default function App() {
+export function AppRoutes() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
+    <Routes>
           {/* Default Root */}
           <Route path="/" element={<RootRedirect />} />
 
@@ -238,7 +236,15 @@ export default function App() {
 
           {/* Catch-all */}
           <Route path="*" element={<RootRedirect />} />
-        </Routes>
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <AppRoutes />
       </BrowserRouter>
     </AuthProvider>
   );

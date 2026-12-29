@@ -243,5 +243,7 @@ async function importCsvSchedule(req, res) {
 }
 
 module.exports = {
+  getNextWeekdayDate,
+  parseStrictTime,
   importCsvSchedule,
 };

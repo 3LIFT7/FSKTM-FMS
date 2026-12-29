@@ -1,4 +1,4 @@
-import React from 'react';
+
 
 export default function GoogleColorIcon({ size = 20 }) {
   return (

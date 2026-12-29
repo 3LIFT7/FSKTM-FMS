@@ -1,34 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  Card,
-  Row,
-  Col,
-  Statistic,
-  Table,
-  Button,
-  Typography,
-  Space,
-  Tag,
-  Input,
-  Select,
-  Empty,
-  Popconfirm,
-  message,
-} from 'antd';
-import {
-  ReloadOutlined,
-  SearchOutlined,
-  DownloadOutlined,
-  DeleteOutlined,
-  CheckCircleOutlined,
-  ClockCircleOutlined,
-  CloseCircleOutlined,
-  QrcodeOutlined,
-  FileTextOutlined,
-} from '@ant-design/icons';
+import Table from '../../components/ResponsiveTable';
+import { useState, useEffect, useMemo } from 'react';
+
+import { Card, Row, Col, Statistic, Button, Typography, Space, Tag, Input, Select, Empty, Popconfirm, message } from 'antd';
+import { ReloadOutlined, SearchOutlined, DownloadOutlined, DeleteOutlined, CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, QrcodeOutlined, FileTextOutlined } from '@ant-design/icons';
 import PageHeader from '../../components/PageHeader';
 import { formatDateTime } from '../../utils/date';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { skeletonTableLoading } from '../../components/ui/skeleton';
 
 const { Text } = Typography;
 
@@ -36,6 +14,7 @@ export default function LabUsageLogs() {
   const [logs, setLogs] = useState([]);
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFloor, setSelectedFloor] = useState('All');
   const [selectedLocationId, setSelectedLocationId] = useState('All');
@@ -304,7 +283,7 @@ export default function LabUsageLogs() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
-        title="LOG REKOD PENGGUNAAN MAKMAL"
+        title="Lab & Room Usage Logs"
         subtitle="QR-verified faculty attendance and laboratory/room reservation tracking across FSKTM facilities (On-Time, Late, Pending Scan, & Missed)"
         extra={
           <Space wrap>
@@ -321,65 +300,60 @@ export default function LabUsageLogs() {
       {/* Summary Statistics */}
       <Row gutter={[12, 12]}>
         <Col xs={12} sm={8} md={4}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 16 }}>
+          <Card bordered={false} bodyStyle={{ padding: 16 }}>
             <Statistic
-              title={<span style={{ fontWeight: 600, color: '#64748B', fontSize: 12 }}>Total Sessions</span>}
+              title={<span style={{ fontWeight: 400, color: 'var(--staff-text-secondary)', fontSize: 12 }}>Total sessions</span>}
               value={stats.total}
-              valueStyle={{ fontWeight: 800, color: '#0F172A' }}
-              prefix={<FileTextOutlined style={{ color: '#1E3A8A' }} />}
+              valueStyle={{ fontWeight: 500, fontSize: 24, fontVariantNumeric: 'tabular-nums', color: 'var(--staff-text)' }}
             />
           </Card>
         </Col>
         <Col xs={12} sm={8} md={5}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 16 }}>
+          <Card bordered={false} bodyStyle={{ padding: 16 }}>
             <Statistic
-              title={<span style={{ fontWeight: 600, color: '#065F46', fontSize: 12 }}>Attended On-Time</span>}
+              title={<span style={{ fontWeight: 400, color: 'var(--staff-text-secondary)', fontSize: 12 }}>Attended on-time</span>}
               value={stats.onTime}
-              valueStyle={{ fontWeight: 800, color: '#059669' }}
-              prefix={<CheckCircleOutlined style={{ color: '#059669' }} />}
+              valueStyle={{ fontWeight: 500, fontSize: 24, fontVariantNumeric: 'tabular-nums', color: 'var(--staff-positive)' }}
             />
           </Card>
         </Col>
         <Col xs={12} sm={8} md={5}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 16 }}>
+          <Card bordered={false} bodyStyle={{ padding: 16 }}>
             <Statistic
-              title={<span style={{ fontWeight: 600, color: '#92400E', fontSize: 12 }}>Checked In Late</span>}
+              title={<span style={{ fontWeight: 400, color: 'var(--staff-text-secondary)', fontSize: 12 }}>Checked in late</span>}
               value={stats.late}
-              valueStyle={{ fontWeight: 800, color: '#D97706' }}
-              prefix={<ClockCircleOutlined style={{ color: '#D97706' }} />}
+              valueStyle={{ fontWeight: 500, fontSize: 24, fontVariantNumeric: 'tabular-nums', color: 'var(--staff-warning)' }}
             />
           </Card>
         </Col>
         <Col xs={12} sm={12} md={5}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 16 }}>
+          <Card bordered={false} bodyStyle={{ padding: 16 }}>
             <Statistic
-              title={<span style={{ fontWeight: 600, color: '#1E40AF', fontSize: 12 }}>Pending QR Scan</span>}
+              title={<span style={{ fontWeight: 400, color: 'var(--staff-text-secondary)', fontSize: 12 }}>Pending QR scan</span>}
               value={stats.pending}
-              valueStyle={{ fontWeight: 800, color: '#2563EB' }}
-              prefix={<QrcodeOutlined style={{ color: '#2563EB' }} />}
+              valueStyle={{ fontWeight: 500, fontSize: 24, fontVariantNumeric: 'tabular-nums', color: 'var(--staff-text)' }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={5}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 16 }}>
+          <Card bordered={false} bodyStyle={{ padding: 16 }}>
             <Statistic
-              title={<span style={{ fontWeight: 600, color: '#991B1B', fontSize: 12 }}>Missed / Absent</span>}
+              title={<span style={{ fontWeight: 400, color: 'var(--staff-text-secondary)', fontSize: 12 }}>Missed / absent</span>}
               value={stats.missed}
-              valueStyle={{ fontWeight: 800, color: '#DC2626' }}
-              prefix={<CloseCircleOutlined style={{ color: '#DC2626' }} />}
+              valueStyle={{ fontWeight: 500, fontSize: 24, fontVariantNumeric: 'tabular-nums', color: 'var(--staff-danger)' }}
             />
           </Card>
         </Col>
       </Row>
 
       {/* Filters & Log Table */}
-      <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <Card bordered={false}>
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
           <Col xs={24} md={7}>
             <Input
               allowClear
-              prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
-              placeholder="Search lecturer, course, lab, or notes..."
+              prefix={<SearchOutlined style={{ color: 'var(--staff-text-muted)' }} />}
+              placeholder="Search logs"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -434,10 +408,10 @@ export default function LabUsageLogs() {
 
         <Table
           rowKey="record_key"
-          loading={loading}
+          loading={skeletonTableLoading(showSkeleton, 7, 8)}
           dataSource={filteredLogs}
           columns={columns}
-          pagination={{ pageSize: 15, showSizeChanger: false }}
+          pagination={{ pageSize: 20, showSizeChanger: false }}
           scroll={{ x: 920 }}
           locale={{
             emptyText: <Empty description="No faculty reservation or QR attendance records found." />,

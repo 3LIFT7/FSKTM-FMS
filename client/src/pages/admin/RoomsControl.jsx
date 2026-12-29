@@ -1,5 +1,6 @@
+import Table from '../../components/ResponsiveTable';
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Tabs, Button, Input, Select, Tag, Space, Typography, Popconfirm, Switch, Modal, Row, Col, Empty, message, Rate, Statistic , Table } from 'antd';
+import { Card, Tabs, Button, Input, Select, Tag, Space, Typography, Popconfirm, Switch, Modal, Row, Col, Empty, message, Rate, Statistic  } from 'antd';
 import {
   AppstoreOutlined,
   CalendarOutlined,
@@ -24,6 +25,8 @@ import BatchPlacardsModal from '../../components/BatchPlacardsModal';
 import StatusTag from '../../components/StatusTag';
 import PageHeader from '../../components/PageHeader';
 import { formatDateTime } from '../../utils/date';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { skeletonTableLoading } from '../../components/ui/skeleton';
 
 const { Text, Title, Paragraph } = Typography;
 
@@ -33,6 +36,7 @@ export default function RoomsControl() {
   const [bookings, setBookings] = useState([]);
   const [feedbacks, setFeedbacks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [floorFilter, setFloorFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
@@ -51,14 +55,16 @@ export default function RoomsControl() {
 
   useEffect(() => {
     fetchData();
+    const timer = setInterval(() => fetchData(true), 30000);
+    return () => clearInterval(timer);
   }, []);
 
-  async function fetchData() {
-    setLoading(true);
+  async function fetchData(silent = false) {
+    if (silent !== true) setLoading(true);
     try {
       const [locRes, bookRes, fbRes] = await Promise.all([
         fetch('/api/locations'),
-        fetch('/api/bookings'),
+        fetch('/api/bookings?include_history=true&include_maintenance=true'),
         fetch('/api/feedback', { credentials: 'include' }).catch(() => ({ json: () => ({ feedbacks: [] }) }))
       ]);
       const locData = await locRes.json();
@@ -222,6 +228,8 @@ export default function RoomsControl() {
 
   const filteredBookings = useMemo(() => {
     const list = bookings.filter(b => {
+      if (bookingStatusFilter === 'history') return Boolean(b.archived_at);
+      if (b.archived_at) return false;
       if (bookingStatusFilter !== 'all' && b.status !== bookingStatusFilter) return false;
       return true;
     });
@@ -337,7 +345,7 @@ export default function RoomsControl() {
       key: 'action',
       render: (_, r) => (
         <Space size="small" wrap>
-          {r.status === 'pending' && (
+          {!r.archived_at && r.status === 'pending' && (
             <>
               <Button
                 size="small"
@@ -480,8 +488,8 @@ export default function RoomsControl() {
               size="small"
               loading={updatingId === loc.location_id}
               style={{
-                background: isMaint ? '#16A34A' : '#F59E0B',
-                borderColor: isMaint ? '#16A34A' : '#F59E0B',
+                background: isMaint ? '#16A34A' : '#B45309',
+                borderColor: isMaint ? '#16A34A' : '#B45309',
                 color: '#fff',
               }}
             >
@@ -522,16 +530,15 @@ export default function RoomsControl() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
         title="Room Facilities & Reservation Control"
-        subtitle="Operational authority over booking approvals, emergency maintenance toggles, QR code placards, and classroom feedback."
+        subtitle="Manage booking approvals, emergency maintenance toggles, QR code placards, and classroom feedback"
         extra={
           <Space>
             <Button
               type="primary"
               icon={<QrcodeOutlined />}
               onClick={() => setIsBatchPlacardsOpen(true)}
-              style={{ background: '#1E3A8A', borderColor: '#1E3A8A', fontWeight: 700 }}
             >
-              Print QR Placards
+              Print QR placards
             </Button>
             <Button icon={<ReloadOutlined />} onClick={fetchData}>
               Refresh
@@ -540,7 +547,7 @@ export default function RoomsControl() {
         }
       />
 
-      <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <Card bordered={false}>
         <Tabs
           activeKey={activeTab}
           onChange={setActiveTab}
@@ -562,7 +569,8 @@ export default function RoomsControl() {
                         value={bookingStatusFilter}
                         onChange={setBookingStatusFilter}
                         options={[
-                          { value: 'all', label: 'All Booking Requests' },
+                          { value: 'all', label: 'All Active Requests' },
+                          { value: 'history', label: 'History Records' },
                           { value: 'pending', label: 'Pending Approval Only' },
                           { value: 'approved', label: 'Approved Only' },
                           { value: 'rejected', label: 'Rejected Only' },
@@ -575,8 +583,8 @@ export default function RoomsControl() {
                     dataSource={filteredBookings}
                     columns={approvalColumns}
                     rowKey="booking_id"
-                    loading={loading}
-                    pagination={{ pageSize: 8 }}
+                    loading={skeletonTableLoading(showSkeleton, 6, 7)}
+                    pagination={{ pageSize: 20 }}
                     locale={{ emptyText: <Empty description="No bookings match filter" /> }}
                     size="small"
                   />
@@ -626,7 +634,7 @@ export default function RoomsControl() {
                     dataSource={filteredLocations}
                     columns={facilityColumns}
                     rowKey="location_id"
-                    loading={loading}
+                    loading={skeletonTableLoading(showSkeleton, 6, 6)}
                     pagination={false}
                     locale={{ emptyText: <Empty description="No facilities found" /> }}
                     size="small"
@@ -647,66 +655,64 @@ export default function RoomsControl() {
                   {/* Summary Metric Cards */}
                   <Row gutter={[16, 16]}>
                     <Col xs={12} sm={6}>
-                      <Card bordered={false} style={{ background: '#F8FAFC', borderRadius: 12 }}>
+                      <Card bordered={false} style={{ background: 'var(--staff-surface-subtle, #F8FAFC)' }}>
                         <Statistic
-                          title="Total Reviews"
+                          title="Total reviews"
                           value={feedbacks.length}
-                          prefix={<MessageOutlined style={{ color: '#2563EB' }} />}
-                          valueStyle={{ fontWeight: 800, color: '#1E3A8A' }}
+                          valueStyle={{ fontWeight: 500, fontSize: 24, fontVariantNumeric: 'tabular-nums', color: 'var(--staff-text)' }}
                         />
                       </Card>
                     </Col>
                     <Col xs={12} sm={6}>
-                      <Card bordered={false} style={{ background: '#F8FAFC', borderRadius: 12 }}>
+                      <Card bordered={false} style={{ background: 'var(--staff-surface-subtle, #F8FAFC)' }}>
                         <Statistic
-                          title="Avg Overall Score"
+                          title="Avg overall score"
                           value={
                             feedbacks.length > 0
                               ? (feedbacks.reduce((acc, f) => acc + (f.rating || 5), 0) / feedbacks.length).toFixed(1)
                               : '5.0'
                           }
                           suffix="/ 5.0"
-                          prefix={<StarOutlined style={{ color: '#F59E0B' }} />}
-                          valueStyle={{ fontWeight: 800, color: '#D97706' }}
+                          valueStyle={{ fontWeight: 500, fontSize: 24, fontVariantNumeric: 'tabular-nums', color: 'var(--staff-text)' }}
                         />
                       </Card>
                     </Col>
                     <Col xs={12} sm={6}>
-                      <Card bordered={false} style={{ background: '#F8FAFC', borderRadius: 12 }}>
+                      <Card bordered={false} style={{ background: 'var(--staff-surface-subtle, #F8FAFC)' }}>
                         <Statistic
-                          title="Avg AC Comfort"
+                          title="Avg AC comfort"
                           value={
                             feedbacks.length > 0
                               ? (feedbacks.reduce((acc, f) => acc + (f.ac_rating || 5), 0) / feedbacks.length).toFixed(1)
                               : '5.0'
                           }
                           suffix="/ 5.0"
-                          valueStyle={{ fontWeight: 800, color: '#0284C7' }}
+                          valueStyle={{ fontWeight: 500, fontSize: 24, fontVariantNumeric: 'tabular-nums', color: 'var(--staff-text)' }}
                         />
                       </Card>
                     </Col>
                     <Col xs={12} sm={6}>
-                      <Card bordered={false} style={{ background: '#F8FAFC', borderRadius: 12 }}>
+                      <Card bordered={false} style={{ background: 'var(--staff-surface-subtle, #F8FAFC)' }}>
                         <Statistic
-                          title="Avg Cleanliness"
+                          title="Avg cleanliness"
                           value={
                             feedbacks.length > 0
                               ? (feedbacks.reduce((acc, f) => acc + (f.cleanliness_rating || 5), 0) / feedbacks.length).toFixed(1)
                               : '5.0'
                           }
                           suffix="/ 5.0"
-                          valueStyle={{ fontWeight: 800, color: '#059669' }}
+                          valueStyle={{ fontWeight: 500, fontSize: 24, fontVariantNumeric: 'tabular-nums', color: 'var(--staff-text)' }}
                         />
                       </Card>
                     </Col>
                   </Row>
 
                   {/* Room Filter Dropdown */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div className="staff-toolbar-between">
+                    <div className="staff-toolbar-group">
                       <Text strong>Filter by Classroom:</Text>
                       <Select
-                        style={{ width: 260 }}
+                        className="staff-room-feedback-select"
                         value={roomFeedbackFilter}
                         onChange={setRoomFeedbackFilter}
                         options={[
@@ -734,7 +740,7 @@ export default function RoomsControl() {
                       roomFeedbackFilter === 'all' ? true : String(f.location_id) === String(roomFeedbackFilter)
                     )}
                     rowKey="feedback_id"
-                    pagination={{ pageSize: 8 }}
+                    pagination={{ pageSize: 20 }}
                     size="small"
                     locale={{ emptyText: <Empty description="No classroom feedback reviews submitted yet" /> }}
                     columns={[

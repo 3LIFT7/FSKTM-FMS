@@ -1,19 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import Table from '../../components/PortalTable';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Row, Col, Card, Statistic, Button, Popconfirm, Empty, Space, Typography, Tag, Modal, Form, Rate, Input, message, List , Table } from 'antd';
-import {
-  CalendarOutlined,
-  LaptopOutlined,
-  AlertOutlined,
-  CompassOutlined,
-  PlusOutlined,
-  StarFilled,
-  StarOutlined,
-} from '@ant-design/icons';
+import { Row, Col, Card, Statistic, Button, Popconfirm, Empty, Space, Typography, Tag, message, List } from 'antd';
+import { LaptopOutlined, PlusOutlined, StopOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import BookRoomModal from '../booking/BookRoomModal';
 import StatusTag from '../../components/StatusTag';
 import { formatDateTime } from '../../utils/date';
+import { isBookingActive, isLoanActive } from '../../utils/activity';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { SkeletonDashboard, skeletonTableLoading } from '../../components/ui/skeleton';
 import './StudentDashboard.css';
 
 const { Title, Text, Paragraph } = Typography;
@@ -21,19 +17,23 @@ const RATING_DESC = ['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'];
 
 export default function StudentDashboard() {
   const { user } = useAuth();
-  const [myBookings, setMyBookings] = useState([]);
-  const [myLoans, setMyLoans] = useState([]);
+  const [allBookings, setAllBookings] = useState([]);
+  const [allLoans, setAllLoans] = useState([]);
   const [myReports, setMyReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [loanActionId, setLoanActionId] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     fetchStudentData();
+    const timer = setInterval(() => { setNow(Date.now()); fetchStudentData(true); }, 30000);
+    return () => clearInterval(timer);
   }, []);
 
-  async function fetchStudentData() {
-    setLoading(true);
+  async function fetchStudentData(silent = false) {
+    if (silent !== true) setLoading(true);
     try {
       const [bookRes, loanRes, repRes] = await Promise.all([
         fetch('/api/bookings'),
@@ -45,16 +45,16 @@ export default function StudentDashboard() {
       const repData = await repRes.json();
 
       if (bookData.success) {
-        setMyBookings(
+        setAllBookings(
           bookData.bookings
             .filter(b => b.user_id === user?.user_id)
-            .sort((a, b) => new Date(b.start_time) - new Date(a.start_time))
+            .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.booking_id - b.booking_id)
         );
       }
       if (loanData.success) {
-        setMyLoans(
+        setAllLoans(
           [...loanData.loans].sort(
-            (a, b) => new Date(b.created_at || b.expected_return_time) - new Date(a.created_at || a.expected_return_time)
+            (a, b) => new Date(a.created_at) - new Date(b.created_at) || a.loan_id - b.loan_id
           )
         );
       }
@@ -104,6 +104,15 @@ export default function StudentDashboard() {
     }
   }
 
+  const myBookings = useMemo(
+    () => allBookings.filter((b) => isBookingActive(b, now)),
+    [allBookings, now]
+  );
+  const myLoans = useMemo(
+    () => allLoans.filter((l) => isLoanActive(l)),
+    [allLoans]
+  );
+
   const activeBookingsCount = myBookings.filter(b => b.status === 'approved' || b.status === 'pending').length;
   const activeLoansCount = myLoans.filter(l => l.status === 'approved' || l.status === 'checked_out').length;
   const openReportsCount = myReports.filter(r => r.status === 'open' || r.status === 'in_progress').length;
@@ -134,7 +143,6 @@ export default function StudentDashboard() {
       key: 'time',
       width: myLoans.some((loan) => ['pending', 'pending_lecturer', 'pending_technician'].includes(loan.status)) ? '28%' : '33%',
       sorter: (a, b) => new Date(a.start_time) - new Date(b.start_time),
-      defaultSortOrder: 'descend',
       render: (_, record) => (
         <span style={{ fontSize: 12, fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
           {formatDateTime(record.start_time)} &rarr; {formatDateTime(record.end_time)}
@@ -189,8 +197,8 @@ export default function StudentDashboard() {
             {selAcc.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                 {selAcc.map((acc) => (
-                  <Tag key={acc} color="geekblue" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 5px', borderRadius: 4 }}>
-                    + {acc}
+                  <Tag key={acc} style={{ margin: 0, fontSize: 11, lineHeight: '18px', padding: '0 6px', borderRadius: 6, background: '#ECEFF4', border: 'none', color: '#4B5565' }}>
+                    {acc}
                   </Tag>
                 ))}
               </div>
@@ -205,7 +213,6 @@ export default function StudentDashboard() {
       key: 'expected_return_time',
       width: myLoans.some((loan) => ['pending', 'pending_lecturer', 'pending_technician'].includes(loan.status)) ? '19%' : '22%',
       sorter: (a, b) => new Date(a.expected_return_time) - new Date(b.expected_return_time),
-      defaultSortOrder: 'descend',
       render: (time, record) => (
         <Space direction="vertical" size={2}>
           <span style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{formatDateTime(time)}</span>
@@ -251,226 +258,228 @@ export default function StudentDashboard() {
     }] : []),
   ];
 
+  if (loading && allBookings.length === 0 && allLoans.length === 0 && myReports.length === 0) {
+    return showSkeleton ? <div style={{ padding: 24 }}><SkeletonDashboard /></div> : <div className="fms-loading-reserved-space" aria-busy="true" />;
+  }
+
   return (
     <div className="student-dashboard">
-      {/* Welcome Banner Card */}
-      <Card
-        className="student-dashboard-hero"
-        style={{
-          background: 'linear-gradient(135deg, #1E3A8A 0%, #1D4ED8 50%, #172554 100%)',
-          borderRadius: 16,
-          border: 'none',
-          boxShadow: '0 10px 25px rgba(30, 58, 138, 0.15)',
-        }}
-        bodyStyle={{ padding: 'clamp(16px, 3vw, 24px)' }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-          <div className="student-dashboard-welcome">
-            <div style={{ display: 'inline-block', marginBottom: 6 }}>
-              <Tag color="blue" style={{ borderRadius: 12, fontWeight: 700, padding: '2px 10px', fontSize: 11 }}>
-                FSKTM Undergraduate Student
-              </Tag>
+      <header className="student-dashboard-hero">
+        <div className="student-dashboard-intro">
+          <Title level={1} className="student-dashboard-title">Student Overview</Title>
+          <Paragraph className="student-dashboard-subtitle">
+            Manage room reservations, equipment loans, and facility reports
+          </Paragraph>
+          <div className="student-dashboard-meta">
+            <div className="student-dashboard-meta-info">
+              <span>{user?.name}</span>
+              <span className="student-dashboard-id">Matric ID <span>{user?.matric_or_staff_id || '—'}</span></span>
             </div>
-            <Title level={2} style={{ color: '#FFFFFF', margin: 0, fontWeight: 800, fontSize: 'clamp(18px, 4vw, 26px)', lineHeight: 1.25 }}>
-              Welcome back, {user?.name}!
-            </Title>
-            <Paragraph style={{ color: '#BFDBFE', margin: '4px 0 0 0', fontSize: 12 }}>
-              Matriculation ID: <strong style={{ color: '#FFFFFF', fontFamily: 'monospace' }}>{user?.matric_or_staff_id}</strong>
-            </Paragraph>
+            <Link className="student-dashboard-map-link student-dashboard-map-link--mobile" to="/map">
+              Floor map <span aria-hidden="true">→</span>
+            </Link>
           </div>
-
-          <Space className="student-dashboard-actions" wrap size="small">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setIsBookModalOpen(true)}
-              style={{ background: '#2563EB', borderColor: '#2563EB', fontWeight: 700 }}
-            >
-              Request Booking
-            </Button>
-            <Link to="/devices">
-              <Button icon={<LaptopOutlined />} style={{ fontWeight: 600 }}>
-                Borrow Devices
-              </Button>
-            </Link>
-            <Link to="/map">
-              <Button icon={<CompassOutlined />} style={{ fontWeight: 600 }}>
-                Floor Map
-              </Button>
-            </Link>
-          </Space>
         </div>
-      </Card>
 
-      {/* KPI Statistics - 3 Columns on both phones and tablets */}
-      <Row gutter={[12, 12]}>
-        <Col xs={24} sm={12} md={8}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 'clamp(10px, 2.5vw, 16px)' }}>
-            <Statistic
-              title={<span style={{ fontWeight: 600, color: '#64748B', fontSize: 'clamp(10px, 2.2vw, 13px)', lineHeight: 1.2, display: 'block' }}>Reservations</span>}
-              value={activeBookingsCount}
-              valueStyle={{ fontSize: 'clamp(18px, 4vw, 24px)', fontWeight: 800 }}
-              prefix={<CalendarOutlined style={{ color: '#1E3A8A' }} />}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} sm={12} md={8}>
+        <Space className="student-dashboard-actions" wrap size="small">
+          <Button className="student-dashboard-primary" type="primary" icon={<PlusOutlined />} onClick={() => setIsBookModalOpen(true)}>
+            Request a room
+          </Button>
           <Link to="/devices">
-            <Card hoverable bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 'clamp(10px, 2.5vw, 16px)' }}>
-              <Statistic
-                title={<span style={{ fontWeight: 600, color: '#64748B', fontSize: 'clamp(10px, 2.2vw, 13px)', lineHeight: 1.2, display: 'block' }}>Hardware</span>}
-                value={activeLoansCount}
-                valueStyle={{ fontSize: 'clamp(18px, 4vw, 24px)', fontWeight: 800 }}
-                prefix={<LaptopOutlined style={{ color: '#16A34A' }} />}
-              />
-            </Card>
+            <Button className="student-dashboard-secondary" icon={<LaptopOutlined />}>Browse devices</Button>
           </Link>
-        </Col>
-        <Col xs={24} sm={12} md={8}>
-          <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 'clamp(10px, 2.5vw, 16px)' }}>
-            <Statistic
-              title={<span style={{ fontWeight: 600, color: '#64748B', fontSize: 'clamp(10px, 2.2vw, 13px)', lineHeight: 1.2, display: 'block' }}>Tickets</span>}
-              value={openReportsCount}
-              valueStyle={{ fontSize: 'clamp(18px, 4vw, 24px)', fontWeight: 800 }}
-              prefix={<AlertOutlined style={{ color: '#F59E0B' }} />}
-            />
+          <Link className="student-dashboard-map-link student-dashboard-map-link--desktop" to="/map">Floor map <span aria-hidden="true">→</span></Link>
+        </Space>
+      </header>
+
+      <section aria-label="Activity summary">
+        <div className="student-dashboard-stats-grid">
+          <Card className="student-dashboard-stat-card" bordered={false}>
+            <Statistic className="student-dashboard-stat" title="Active reservations" value={activeBookingsCount} />
           </Card>
-        </Col>
-      </Row>
+          <Card className="student-dashboard-stat-card" bordered={false}>
+            <Statistic className="student-dashboard-stat" title="Equipment loans" value={activeLoansCount} />
+          </Card>
+          <Card className="student-dashboard-stat-card" bordered={false}>
+            <Statistic className="student-dashboard-stat" title="Open reports" value={openReportsCount} />
+          </Card>
+        </div>
+      </section>
 
       {/* Two Column Layout: Reservations & Equipment Loans */}
-      <Row gutter={[20, 20]} className="dashboard-records-row">
+      <Row gutter={[16, 16]} className="dashboard-records-row">
         <Col xs={24} className="dashboard-record-column">
           <Card
-            title={
-              <Space>
-                <CalendarOutlined style={{ color: '#1E3A8A' }} />
-                <span>My Active Reservations</span>
-              </Space>
-            }
-            extra={<Link to="/my-activity">View All &rarr;</Link>}
+            title={<span className="student-dashboard-card-title">My reservations</span>}
+            extra={<Link to="/my-activity">View all <span aria-hidden="true">→</span></Link>}
             bordered={false}
-            style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
+            className="student-dashboard-record-card"
           >
-            <div className="dashboard-table-desktop">
+            <div className="lecturer-table-desktop">
               <Table
                 dataSource={myBookings}
                 columns={bookingColumns}
                 rowKey="booking_id"
                 className="dashboard-compact-table student-loan-table"
-                loading={loading}
-                pagination={{ pageSize: 4, simple: true }}
+                loading={skeletonTableLoading(showSkeleton, 4, 5)}
+                pagination={{ pageSize: 20, simple: true }}
                 locale={{ emptyText: <Empty description="No room reservations scheduled" /> }}
                 size="small"
                 tableLayout="fixed"
               />
             </div>
-            <div className="dashboard-table-mobile">
-              <List
-                dataSource={myBookings}
-                loading={loading}
-                pagination={{ pageSize: 4, size: 'small', hideOnSinglePage: true }}
-                locale={{ emptyText: <Empty description="No room reservations scheduled" /> }}
-                renderItem={(booking) => (
-                  <article className="dashboard-mobile-record" key={booking.booking_id}>
-                    <div className="dashboard-mobile-record-heading">
-                      <div className="dashboard-mobile-record-title">
-                        <Text strong>{booking.location_name}</Text>
-                        <Text type="secondary">{booking.location_code}</Text>
+            <div className="lecturer-cards-mobile">
+              {myBookings.length === 0 ? (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No room reservations scheduled" />
+              ) : (
+                <List
+                  dataSource={myBookings}
+                  loading={false}
+                  pagination={myBookings.length > 20 ? { pageSize: 20, size: 'small', hideOnSinglePage: true } : false}
+                  renderItem={(booking) => (
+                    <article className="lecturer-mobile-card" key={booking.booking_id}>
+                      <div className="lecturer-mobile-card__top">
+                        <div className="lecturer-mobile-card__title-group">
+                          <div className="lecturer-mobile-card__title-line">
+                            <Tag style={{ margin: 0, fontSize: 10.5, borderRadius: 5, lineHeight: '18px', padding: '0 6px' }}>
+                              {booking.location_code}
+                            </Tag>
+                            <span className="lecturer-mobile-card__title">{booking.location_name}</span>
+                          </div>
+                        </div>
+                        <StatusTag status={booking.status} />
                       </div>
-                      <StatusTag status={booking.status} />
-                    </div>
-                    <div className="dashboard-mobile-record-details">
-                      <div><span>Purpose</span><Text>{booking.purpose || '—'}</Text></div>
-                      <div><span>Time window</span><Text>{formatDateTime(booking.start_time)}<br />to {formatDateTime(booking.end_time)}</Text></div>
-                    </div>
-                    {!['rejected', 'cancelled'].includes(booking.status) && (
-                      <div className="dashboard-mobile-record-action">
-                        <Popconfirm
-                          title="Cancel Reservation"
-                          description="Are you sure you want to cancel this booking?"
-                          onConfirm={() => cancelBooking(booking.booking_id)}
-                          okText="Yes, Cancel"
-                          cancelText="No"
-                          okButtonProps={{ danger: true }}
-                        >
-                          <Button size="small" danger>Cancel reservation</Button>
-                        </Popconfirm>
+                      <div className="lecturer-mobile-card__meta-grid">
+                        <div className="lecturer-mobile-card__meta-item">
+                          <span className="lecturer-mobile-card__label">Time window</span>
+                          <span className="lecturer-mobile-card__value lecturer-mobile-card__value--mono">
+                            {formatDateTime(booking.start_time)} → {formatDateTime(booking.end_time)}
+                          </span>
+                        </div>
+                        <div className="lecturer-mobile-card__meta-item">
+                          <span className="lecturer-mobile-card__label">Purpose</span>
+                          <span className="lecturer-mobile-card__value">{booking.purpose || '—'}</span>
+                        </div>
                       </div>
-                    )}
-                  </article>
-                )}
-              />
+                      {!['rejected', 'cancelled'].includes(booking.status) && (
+                        <div className="lecturer-mobile-card__footer">
+                          <span className="lecturer-mobile-card__label">Active booking</span>
+                          <div className="lecturer-mobile-card__actions">
+                            <Popconfirm
+                              title="Cancel Reservation"
+                              description="Are you sure you want to cancel this booking?"
+                              onConfirm={() => cancelBooking(booking.booking_id)}
+                              okText="Yes, Cancel"
+                              cancelText="No"
+                              okButtonProps={{ danger: true }}
+                            >
+                              <Button
+                                className="lecturer-mobile-card__icon-btn"
+                                danger
+                                icon={<StopOutlined />}
+                                aria-label="Cancel reservation"
+                                title="Cancel reservation"
+                              />
+                            </Popconfirm>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  )}
+                />
+              )}
             </div>
           </Card>
         </Col>
 
         <Col xs={24} className="dashboard-record-column">
           <Card
-            title={
-              <Space>
-                <LaptopOutlined style={{ color: '#16A34A' }} />
-                <span>Equipment Loan Status</span>
-              </Space>
-            }
-            extra={<Link to="/devices">Browse Hardware &rarr;</Link>}
+            title={<span className="student-dashboard-card-title">Equipment loans</span>}
+            extra={<Link to="/devices">Browse devices <span aria-hidden="true">→</span></Link>}
             bordered={false}
-            style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
+            className="student-dashboard-record-card"
           >
-            <div className="dashboard-table-desktop">
+            <div className="lecturer-table-desktop">
               <Table
                 dataSource={myLoans}
                 columns={loanColumns}
                 rowKey="loan_id"
                 className="dashboard-compact-table"
-                loading={loading}
-                pagination={{ pageSize: 4, simple: true }}
+                loading={skeletonTableLoading(showSkeleton, 4, 5)}
+                pagination={{ pageSize: 20, simple: true }}
                 locale={{ emptyText: <Empty description="No hardware loans on record" /> }}
                 size="small"
                 tableLayout="fixed"
               />
             </div>
-            <div className="dashboard-table-mobile">
-              <List
-                dataSource={myLoans}
-                loading={loading}
-                pagination={{ pageSize: 4, size: 'small', hideOnSinglePage: true }}
-                locale={{ emptyText: <Empty description="No hardware loans on record" /> }}
-                renderItem={(loan) => (
-                  <article className="dashboard-mobile-record" key={loan.loan_id}>
-                    <div className="dashboard-mobile-record-heading">
-                      <div className="dashboard-mobile-record-title">
-                        <Text strong>{loan.device_name}</Text>
-                        <Text type="secondary">{loan.serial_number ? `SN: ${loan.serial_number}` : 'Serial number unavailable'}</Text>
+            <div className="lecturer-cards-mobile">
+              {myLoans.length === 0 ? (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No hardware loans on record" />
+              ) : (
+                <List
+                  dataSource={myLoans}
+                  loading={false}
+                  pagination={myLoans.length > 20 ? { pageSize: 20, size: 'small', hideOnSinglePage: true } : false}
+                  renderItem={(loan) => (
+                    <article className="lecturer-mobile-card" key={loan.loan_id}>
+                      <div className="lecturer-mobile-card__top">
+                        <div className="lecturer-mobile-card__title-group">
+                          <div className="lecturer-mobile-card__title">{loan.device_name}</div>
+                          <div className="lecturer-mobile-card__sub">
+                            {loan.serial_number ? `SN: ${loan.serial_number}` : 'Serial number unavailable'}
+                          </div>
+                        </div>
+                        <StatusTag status={loan.status} />
                       </div>
-                      <StatusTag status={loan.status} />
-                    </div>
-                    {Array.isArray(loan.selected_accessories) && loan.selected_accessories.length > 0 && (
-                      <div className="dashboard-mobile-record-tags">
-                        {loan.selected_accessories.map((accessory) => <Tag key={accessory} color="geekblue">{accessory}</Tag>)}
+                      {Array.isArray(loan.selected_accessories) && loan.selected_accessories.length > 0 && (
+                        <div className="lecturer-mobile-card__tags">
+                          {loan.selected_accessories.map((accessory) => (
+                            <Tag key={accessory} style={{ fontSize: 11, background: '#ECEFF4', border: 'none', color: '#4B5565' }}>
+                              {accessory}
+                            </Tag>
+                          ))}
+                        </div>
+                      )}
+                      <div className="lecturer-mobile-card__meta-grid">
+                        <div className="lecturer-mobile-card__meta-item">
+                          <span className="lecturer-mobile-card__label">Return deadline</span>
+                          <span className="lecturer-mobile-card__value lecturer-mobile-card__value--mono">
+                            {formatDateTime(loan.expected_return_time)}
+                          </span>
+                        </div>
+                        <div className="lecturer-mobile-card__meta-item">
+                          <span className="lecturer-mobile-card__label">Pickup location</span>
+                          <span className="lecturer-mobile-card__value">{loan.pickup_location || 'Pending approval'}</span>
+                        </div>
                       </div>
-                    )}
-                    <div className="dashboard-mobile-record-details">
-                      <div><span>Return deadline</span><Text>{formatDateTime(loan.expected_return_time)}</Text></div>
-                      <div><span>Pickup location</span><Text>{loan.pickup_location || 'Pending technician approval'}</Text></div>
-                    </div>
-                    {['pending', 'pending_lecturer', 'pending_technician'].includes(loan.status) && (
-                      <div className="dashboard-mobile-record-action">
-                        <Popconfirm
-                          title="Cancel device loan request?"
-                          description="The request will be withdrawn from approval."
-                          onConfirm={() => cancelLoanRequest(loan.loan_id)}
-                          okText="Cancel request"
-                          cancelText="Keep request"
-                          okButtonProps={{ danger: true }}
-                        >
-                          <Button size="small" danger loading={loanActionId === loan.loan_id}>Cancel request</Button>
-                        </Popconfirm>
-                      </div>
-                    )}
-                  </article>
-                )}
-              />
+                      {['pending', 'pending_lecturer', 'pending_technician'].includes(loan.status) && (
+                        <div className="lecturer-mobile-card__footer">
+                          <span className="lecturer-mobile-card__label">Awaiting approval</span>
+                          <div className="lecturer-mobile-card__actions">
+                            <Popconfirm
+                              title="Cancel device loan request?"
+                              description="The request will be withdrawn from approval."
+                              onConfirm={() => cancelLoanRequest(loan.loan_id)}
+                              okText="Cancel request"
+                              cancelText="Keep request"
+                              okButtonProps={{ danger: true }}
+                            >
+                              <Button
+                                className="lecturer-mobile-card__icon-btn"
+                                danger
+                                icon={<StopOutlined />}
+                                aria-label="Cancel request"
+                                title="Cancel request"
+                                loading={loanActionId === loan.loan_id}
+                              />
+                            </Popconfirm>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  )}
+                />
+              )}
             </div>
           </Card>
         </Col>

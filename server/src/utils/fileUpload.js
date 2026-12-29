@@ -17,7 +17,9 @@ function safeUnlink(filePath) {
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
-  } catch (_) {}
+  } catch (cleanupError) {
+    console.warn('Unable to remove temporary upload file:', filePath, cleanupError.message);
+  }
 }
 
 /**

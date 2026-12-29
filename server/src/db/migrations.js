@@ -25,6 +25,8 @@ async function runMigrations() {
     ALTER TABLE devices ADD COLUMN IF NOT EXISTS barcode VARCHAR(100);
     ALTER TABLE devices ADD COLUMN IF NOT EXISTS accessories TEXT;
 
+    ALTER TABLE location_bookings ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP WITH TIME ZONE;
+    ALTER TABLE device_bookings ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP WITH TIME ZONE;
     ALTER TABLE location_bookings ADD COLUMN IF NOT EXISTS status VARCHAR(50) NOT NULL DEFAULT 'pending';
     ALTER TABLE location_bookings ADD COLUMN IF NOT EXISTS approved_by INT REFERENCES users(user_id) ON DELETE SET NULL;
     ALTER TABLE location_bookings ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
@@ -132,7 +134,7 @@ async function runMigrations() {
     const dupActiveLoans = await query(`
       SELECT device_id, MAX(loan_id) AS keep_loan_id
       FROM device_bookings
-      WHERE status IN ('approved', 'checked_out')
+      WHERE status IN ('approved', 'checked_out') AND archived_at IS NULL
       GROUP BY device_id
       HAVING COUNT(*) > 1
     `);
@@ -141,15 +143,16 @@ async function runMigrations() {
         `UPDATE device_bookings
          SET status = 'returned', actual_return_time = COALESCE(actual_return_time, CURRENT_TIMESTAMP)
          WHERE device_id = $1
-           AND status IN ('approved', 'checked_out')
+           AND status IN ('approved', 'checked_out') AND archived_at IS NULL
            AND loan_id != $2`,
         [row.device_id, row.keep_loan_id]
       );
     }
     await exec(`
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_device_bookings_one_active_loan
+      DROP INDEX IF EXISTS idx_device_bookings_one_active_loan;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_device_bookings_current_loan
       ON device_bookings (device_id)
-      WHERE status IN ('approved', 'checked_out');
+      WHERE status IN ('approved', 'checked_out') AND archived_at IS NULL;
     `);
   } catch (err) {
     console.warn('device_bookings active loan unique index notice:', err.message);

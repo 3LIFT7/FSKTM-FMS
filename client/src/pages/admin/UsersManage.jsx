@@ -1,20 +1,18 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Button, Input, Select, Modal, Form, Space, Typography, Row, Col, Empty, message, Popconfirm , Table } from 'antd';
-import {
-  TeamOutlined,
-  UserAddOutlined,
-  SearchOutlined,
-  ReloadOutlined,
-  DeleteOutlined,
-} from '@ant-design/icons';
-import StatusTag from '../../components/StatusTag';
+import Table from '../../components/ResponsiveTable';
+import { useState, useEffect, useMemo } from 'react';
+import { Card, Button, Input, Select, Modal, Form, Space, Typography, Row, Col, Empty, message, Popconfirm } from 'antd';
+import { UserAddOutlined, SearchOutlined, ReloadOutlined, DeleteOutlined } from '@ant-design/icons';
+
 import PageHeader from '../../components/PageHeader';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { skeletonTableLoading } from '../../components/ui/skeleton';
 
 const { Text } = Typography;
 
 export default function UsersManage() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
@@ -189,7 +187,7 @@ export default function UsersManage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
         title="User Accounts & Role Permissions"
-        subtitle="Manage faculty accounts. Student roles are fixed; administrators can delete user accounts."
+        subtitle="Manage faculty accounts, lecturer roles, and staff permissions"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={fetchUsers}>
@@ -199,21 +197,20 @@ export default function UsersManage() {
               type="primary"
               icon={<UserAddOutlined />}
               onClick={() => setIsAddUserOpen(true)}
-              style={{ fontWeight: 600 }}
             >
-              Provision New User
+              Provision new user
             </Button>
           </Space>
         }
       />
 
-      <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <Card bordered={false}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Row gutter={[16, 16]}>
             <Col xs={24} md={12}>
               <Input
-                prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
-                placeholder="Search users by name, email, or matric/staff ID..."
+                prefix={<SearchOutlined style={{ color: 'var(--staff-text-muted)' }} />}
+                placeholder="Search users"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 allowClear
@@ -244,8 +241,8 @@ export default function UsersManage() {
             dataSource={filteredUsers}
             columns={columns}
             rowKey="user_id"
-            loading={loading}
-            pagination={{ pageSize: 25 }}
+            loading={skeletonTableLoading(showSkeleton, 6, 6)}
+            pagination={{ pageSize: 20 }}
             locale={{ emptyText: <Empty description="No users found" /> }}
             size="small"
           />

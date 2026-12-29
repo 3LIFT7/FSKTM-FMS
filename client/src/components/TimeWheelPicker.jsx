@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './TimeWheelPicker.css';
 
 const pad = (value) => String(value).padStart(2, '0');
@@ -10,7 +10,7 @@ export function to24HourTime(hour12, minute, period) {
   return `${pad(hour)}:${pad(minute)}`;
 }
 
-function from24HourTime(value) {
+export function from24HourTime(value) {
   const match = /^(\d{1,2}):(\d{2})/.exec(value || '');
   const hour = match ? Number(match[1]) : 8;
   const minute = match ? Number(match[2]) : 0;

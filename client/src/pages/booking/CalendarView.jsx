@@ -1,21 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Card, Calendar, Select, Button, Tag, Space, Typography, Row, Col, Alert, Badge, Empty, Spin, Grid } from 'antd';
-import {
-  CalendarOutlined,
-  PlusOutlined,
-  FilterOutlined,
-  InfoCircleOutlined,
-  ClockCircleOutlined,
-  UserOutlined,
-  IdcardOutlined,
-} from '@ant-design/icons';
+import { Card, Calendar, Select, Button, Tag, Space, Typography, Row, Col, Alert, Badge, Empty, Grid } from 'antd';
+import { PlusOutlined, InfoCircleOutlined, ClockCircleOutlined, UserOutlined, IdcardOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useAuth } from '../../context/AuthContext';
 import BookRoomModal from './BookRoomModal';
 import StatusTag from '../../components/StatusTag';
 import PageHeader from '../../components/PageHeader';
-import { DATE_FORMAT, formatDateTime } from '../../utils/date';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { Skeleton, SkeletonPageHeader, SkeletonTable } from '../../components/ui/skeleton';
+
 
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -30,6 +24,7 @@ export default function CalendarView() {
   const [bookings, setBookings] = useState([]);
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [selectedFloor, setSelectedFloor] = useState('All');
   const [selectedLocationId, setSelectedLocationId] = useState('All');
   const [selectedDate, setSelectedDate] = useState(dayjs());
@@ -99,7 +94,48 @@ export default function CalendarView() {
     });
   }, [bookings, selectedFloor, selectedLocationId]);
 
-  // Calendar date cell renderer
+  // Map dates with active reservations for quick dot indicators on mobile calendar
+  const bookedDatesMap = useMemo(() => {
+    const map = new Map();
+    for (const b of filteredBookings) {
+      const dateStr = dayjs(b.start_time).format('YYYY-MM-DD');
+      const existing = map.get(dateStr) || { approved: false, pending: false, count: 0 };
+      if (b.status === 'approved') existing.approved = true;
+      else existing.pending = true;
+      existing.count += 1;
+      map.set(dateStr, existing);
+    }
+    return map;
+  }, [filteredBookings]);
+
+  // Compact mobile date cell with subtle reservation indicator dot underneath the date number
+  const mobileFullCellRender = (value, info) => {
+    if (info.type !== 'date') return info.originNode;
+    const dateStr = value.format('YYYY-MM-DD');
+    const bookingInfo = bookedDatesMap.get(dateStr);
+    const isSelected = value.isSame(selectedDate, 'day');
+    const isToday = value.isSame(dayjs(), 'day');
+
+    return (
+      <div
+        className={`ant-picker-cell-inner ant-picker-calendar-date calendar-mobile-date-cell${
+          isSelected ? ' is-selected' : ''
+        }${isToday ? ' is-today' : ''}${bookingInfo ? ' has-booking' : ''}`}
+      >
+        <div className="ant-picker-calendar-date-value calendar-mobile-date-cell__value">
+          {value.date()}
+        </div>
+        {bookingInfo && (
+          <div className="calendar-mobile-date-cell__dots" aria-hidden="true">
+            {bookingInfo.approved && <span className="calendar-dot is-approved" />}
+            {bookingInfo.pending && <span className="calendar-dot is-pending" />}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Calendar date cell renderer (desktop)
   const dateCellRender = (value) => {
     const dateStr = value.format('YYYY-MM-DD');
     const dayBookings = filteredBookings.filter(b => {
@@ -156,20 +192,25 @@ export default function CalendarView() {
     return filteredBookings.filter(b => dayjs(b.start_time).format('YYYY-MM-DD') === dateStr);
   }, [filteredBookings, selectedDate]);
 
+  if (loading && showSkeleton) {
+    return <div className="fms-skeleton-booking-page" aria-busy="true" aria-label="Loading bookings"><SkeletonPageHeader /><div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><SkeletonTable rows={5} columns={7} /></div><div className="fms-skeleton-dashboard-panels"><div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><SkeletonTable rows={4} columns={3} /></div><div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><SkeletonTable rows={4} columns={2} /></div></div></div>;
+  }
+  if (loading) return <div className="fms-loading-reserved-space" aria-busy="true" />;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="student-portal-page student-portal-calendar">
       <PageHeader
         title="Facility Booking Calendar"
-        subtitle="Public timetable of laboratory and classroom reservations across all 4 floors of FSKTM."
+        subtitle="Timetable of laboratory and classroom reservations across FSKTM"
         extra={
           <Button
             type="primary"
             icon={<PlusOutlined />}
             size="large"
+            className="calendar-request-btn"
             onClick={() => setIsBookModalOpen(true)}
-            style={{ fontWeight: 600 }}
           >
-            {isLecturer || isStaff ? 'Book Lab / Room' : 'Request Room Booking'}
+            {isLecturer || isStaff ? 'Book lab or room' : 'Request room booking'}
           </Button>
         }
       />
@@ -180,18 +221,17 @@ export default function CalendarView() {
           type="info"
           showIcon
           icon={<InfoCircleOutlined />}
-          message="Auto-Hide Policy Enforced"
-          description={`${maintenanceRooms.length} room(s) under active maintenance are automatically hidden from booking selection.`}
-          style={{ borderRadius: 10 }}
+          message="Maintenance policy"
+          description={`${maintenanceRooms.length} room(s) under active maintenance are hidden from booking selection.`}
         />
       )}
 
       {/* Filter Row */}
-      <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <Row gutter={[16, 16]} align="middle">
-          <Col xs={24} sm={12} md={8}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#64748B', marginBottom: 4 }}>
-              Filter by Floor:
+      <Card bordered={false} className="calendar-filter-card">
+        <Row gutter={[16, 16]} align="middle" className="calendar-filter-row">
+          <Col xs={12} sm={12} md={8} className="calendar-filter-col">
+            <div className="calendar-filter-label">
+              Floor
             </div>
             <Select
               style={{ width: '100%' }}
@@ -213,9 +253,9 @@ export default function CalendarView() {
             />
           </Col>
 
-          <Col xs={24} sm={12} md={8}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#64748B', marginBottom: 4 }}>
-              Filter by Facility:
+          <Col xs={12} sm={12} md={8} className="calendar-filter-col">
+            <div className="calendar-filter-label">
+              Facility
             </div>
             <Select
               style={{ width: '100%' }}
@@ -235,29 +275,71 @@ export default function CalendarView() {
             />
           </Col>
 
-          <Col xs={24} md={8} style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 12, color: '#64748B' }}>
-              Showing <strong>{filteredBookings.length}</strong> active reservations
+          <Col xs={24} md={8} className="calendar-filter-count-col">
+            <div className="calendar-filter-count">
+              Showing <span className="calendar-filter-count__num">{filteredBookings.length}</span> active reservations
             </div>
           </Col>
         </Row>
       </Card>
 
       {/* Main Calendar & Day Schedule Grid */}
-      <Row gutter={[24, 24]}>
+      <Row gutter={[24, 24]} className="calendar-main-row">
         <Col xs={24} lg={16}>
-          <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <Card bordered={false} className="calendar-grid-card">
             <Calendar
               value={selectedDate}
               onChange={setSelectedDate}
               fullscreen={!isMobile}
               dateCellRender={isMobile ? undefined : dateCellRender}
+              fullCellRender={isMobile ? mobileFullCellRender : undefined}
               className="weekday-only-calendar"
               mode="month"
               headerRender={({ value, onChange }) => (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '8px 0' }}>
-                  <Select value={value.year()} onChange={year => onChange(value.year(year))} options={Array.from({ length: 11 }, (_, i) => value.year() - 5 + i).map(year => ({ value: year, label: String(year) }))} />
-                  <Select value={value.month()} onChange={month => onChange(value.month(month))} options={Array.from({ length: 12 }, (_, month) => ({ value: month, label: dayjs().month(month).format('MMM') }))} />
+                <div className="calendar-header-bar">
+                  <div className="calendar-header-nav-mobile">
+                    <button
+                      type="button"
+                      className="calendar-nav-arrow"
+                      aria-label="Previous month"
+                      onClick={() => onChange(value.subtract(1, 'month'))}
+                    >
+                      <LeftOutlined />
+                    </button>
+                    <button
+                      type="button"
+                      className="calendar-today-btn"
+                      onClick={() => {
+                        const today = dayjs();
+                        onChange(today);
+                        setSelectedDate(today);
+                      }}
+                    >
+                      Today
+                    </button>
+                    <button
+                      type="button"
+                      className="calendar-nav-arrow"
+                      aria-label="Next month"
+                      onClick={() => onChange(value.add(1, 'month'))}
+                    >
+                      <RightOutlined />
+                    </button>
+                  </div>
+                  <div className="calendar-header-selects">
+                    <Select
+                      size={isMobile ? 'small' : 'middle'}
+                      value={value.year()}
+                      onChange={year => onChange(value.year(year))}
+                      options={Array.from({ length: 11 }, (_, i) => value.year() - 5 + i).map(year => ({ value: year, label: String(year) }))}
+                    />
+                    <Select
+                      size={isMobile ? 'small' : 'middle'}
+                      value={value.month()}
+                      onChange={month => onChange(value.month(month))}
+                      options={Array.from({ length: 12 }, (_, month) => ({ value: month, label: dayjs().month(month).format('MMM') }))}
+                    />
+                  </div>
                 </div>
               )}
             />
@@ -266,19 +348,19 @@ export default function CalendarView() {
 
         <Col xs={24} lg={8}>
           <Card
+            className="calendar-schedule-card"
             title={
               <Space>
                 <ClockCircleOutlined style={{ color: '#1E3A8A' }} />
-                <span>Schedule for {selectedDate.format('DD/MM/YYYY')}</span>
+                <span>Schedule · {selectedDate.format('DD/MM/YYYY')}</span>
               </Space>
             }
             bordered={false}
-            style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
           >
             {selectedDateBookings.length === 0 ? (
               <Empty description="No classes or bookings scheduled for this date" />
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {selectedDateBookings.map(b => {
                   const lecturerDisplay = b.lecturer_name || (b.user_role === 'lecturer' ? b.user_name : null);
                   const studentMatric = b.user_role === 'student' ? b.matric_or_staff_id : null;
@@ -286,21 +368,16 @@ export default function CalendarView() {
                   return (
                     <div
                       key={b.booking_id}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: 10,
-                        background: '#F8FAFC',
-                        border: '1px solid #E2E8F0',
-                      }}
+                      className="calendar-agenda-item"
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Text strong style={{ color: '#0F172A' }}>{b.location_name}</Text>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <Text strong className="calendar-agenda-item__title">{b.location_name}</Text>
                         <StatusTag status={b.status} />
                       </div>
-                      <div style={{ fontSize: 12, color: '#3B82F6', fontWeight: 600, marginTop: 2 }}>
+                      <div className="calendar-agenda-item__time">
                         {dayjs(b.start_time).format('HH:mm')} &rarr; {dayjs(b.end_time).format('HH:mm')}
                       </div>
-                      <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
+                      <div className="calendar-agenda-item__purpose">
                         {b.purpose}
                       </div>
 
@@ -337,7 +414,7 @@ export default function CalendarView() {
                       )}
 
                       {b.course_id && (
-                        <Tag color="cyan" style={{ marginTop: 6, fontSize: 10 }}>
+                        <Tag style={{ marginTop: 8, fontSize: 11, background: '#ECEFF4', border: 'none', color: '#4B5565' }}>
                           {b.course_id}
                         </Tag>
                       )}

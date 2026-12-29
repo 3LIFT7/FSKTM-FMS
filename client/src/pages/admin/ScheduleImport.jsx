@@ -1,12 +1,7 @@
-import React, { useState } from 'react';
-import { Card, Upload, Button, Alert, Progress, Space, Typography, Tag, Row, Col, message , Table } from 'antd';
-import {
-  InboxOutlined,
-  DownloadOutlined,
-  CheckCircleOutlined,
-  AlertOutlined,
-  UploadOutlined,
-} from '@ant-design/icons';
+import Table from '../../components/ResponsiveTable';
+import { useState } from 'react';
+import { Card, Upload, Button, Alert, Progress, Space, Typography, Tag, Row, Col, message } from 'antd';
+import { InboxOutlined, DownloadOutlined, CheckCircleOutlined, UploadOutlined } from '@ant-design/icons';
 import PageHeader from '../../components/PageHeader';
 import StatusTag from '../../components/StatusTag';
 
@@ -62,7 +57,7 @@ export default function ScheduleImport() {
       if (!res.ok) throw new Error(data.error || 'Failed to process CSV file');
 
       setResult(data);
-      message.success('Timetable imported and scheduled successfully!');
+      message.success('Timetable imported and scheduled');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -75,7 +70,7 @@ export default function ScheduleImport() {
       title: 'Course ID',
       dataIndex: 'course_id',
       key: 'course_id',
-      render: (id) => <Tag color="cyan">{id}</Tag>,
+      render: (id) => <Tag style={{ margin: 0, background: 'var(--staff-surface-elevated)', border: 'none', color: 'var(--staff-text)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{id}</Tag>,
     },
     {
       title: 'Facility',
@@ -103,7 +98,7 @@ export default function ScheduleImport() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
         title="Semester Timetable CSV Bulk Import"
-        subtitle="Automatically populate recurring 14-week course bookings and laboratory schedules from faculty timetable files."
+        subtitle="Populate recurring 14-week course bookings and laboratory schedules from faculty timetable files"
         extra={
           <Button icon={<DownloadOutlined />} onClick={handleDownloadTemplate}>
             Download CSV Template
@@ -124,9 +119,8 @@ export default function ScheduleImport() {
       <Row gutter={[24, 24]}>
         <Col xs={24} lg={14}>
           <Card
-            title="Upload CSV Schedule File"
+            title="Upload CSV schedule file"
             bordered={false}
-            style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
           >
             <Dragger
               fileList={fileList}
@@ -137,16 +131,16 @@ export default function ScheduleImport() {
               onRemove={() => setFileList([])}
               maxCount={1}
               accept=".csv"
-              style={{ padding: '32px 16px', background: '#F8FAFC', borderRadius: 12 }}
+              style={{ padding: '32px 16px', background: 'var(--staff-surface-subtle, #F8FAFC)', borderRadius: 8 }}
             >
               <p className="ant-upload-drag-icon">
-                <InboxOutlined style={{ fontSize: 48, color: '#1E3A8A' }} />
+                <InboxOutlined style={{ fontSize: 40, color: 'var(--staff-accent, #1E3A8A)' }} />
               </p>
-              <p className="ant-upload-text" style={{ fontWeight: 700, color: '#0F172A' }}>
-                Click or drag timetable CSV file to this area to upload
+              <p className="ant-upload-text" style={{ fontWeight: 500, color: 'var(--staff-text, #111827)' }}>
+                Click or drag timetable CSV file to upload
               </p>
-              <p className="ant-upload-hint" style={{ color: '#64748B', fontSize: 12 }}>
-                Supports standard comma-separated (.csv) files formatted with Course ID, Day, Start Time, End Time, Lab, and Purpose.
+              <p className="ant-upload-hint" style={{ color: 'var(--staff-text-muted)', fontSize: 12 }}>
+                Supports .csv files with Course ID, Day, Start Time, End Time, Lab, and Purpose
               </p>
             </Dragger>
 
@@ -154,13 +148,13 @@ export default function ScheduleImport() {
               <Button
                 type="primary"
                 size="large"
+                className="w-full sm:w-auto"
                 icon={<UploadOutlined />}
                 loading={loading}
                 disabled={fileList.length === 0}
                 onClick={handleUpload}
-                style={{ fontWeight: 600 }}
               >
-                Execute Timetable Import
+                Execute timetable import
               </Button>
             </div>
           </Card>
@@ -168,22 +162,21 @@ export default function ScheduleImport() {
 
         <Col xs={24} lg={10}>
           <Card
-            title="Import Instructions & Format"
+            title="Import instructions & format"
             bordered={false}
-            style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
           >
-            <Paragraph style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+            <Paragraph style={{ fontSize: 13, color: 'var(--staff-text-secondary, #475569)', lineHeight: 1.6 }}>
               The CSV importer expands each valid course schedule row into a <strong>14-week recurring reservation series</strong> throughout the active semester.
             </Paragraph>
 
-            <div style={{ background: '#F8FAFC', padding: 12, borderRadius: 8, border: '1px solid #E2E8F0', fontSize: 12 }}>
-              <div style={{ fontWeight: 700, marginBottom: 4, color: '#0F172A' }}>Required Header Columns:</div>
-              <code style={{ color: '#1E3A8A' }}>Course ID, Day, Start Time, End Time, Lab, Purpose</code>
+            <div style={{ background: 'var(--staff-surface-subtle, #F8FAFC)', padding: 12, borderRadius: 8, border: '1px solid var(--staff-border, #E2E8F0)', fontSize: 12 }}>
+              <div style={{ fontWeight: 500, marginBottom: 4, color: 'var(--staff-text, #111827)' }}>Required header columns</div>
+              <code style={{ color: 'var(--staff-accent, #1E3A8A)' }}>Course ID, Day, Start Time, End Time, Lab, Purpose</code>
             </div>
 
             <div style={{ marginTop: 16 }}>
-              <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
-                Conflict Policy:
+              <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 4, fontWeight: 500 }}>
+                Conflict policy
               </Text>
               <Text type="secondary" style={{ fontSize: 12 }}>
                 Slots with pre-existing reservations or rooms under maintenance are detected and flagged in the import report.
@@ -199,11 +192,10 @@ export default function ScheduleImport() {
           title={
             <Space>
               <CheckCircleOutlined style={{ color: '#16A34A' }} />
-              <span>Import Execution Summary</span>
+              <span>Import execution summary</span>
             </Space>
           }
           bordered={false}
-          style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <Progress
@@ -224,7 +216,7 @@ export default function ScheduleImport() {
                 dataSource={result.preview}
                 columns={previewColumns}
                 rowKey={(r, idx) => idx}
-                pagination={{ pageSize: 5 }}
+                pagination={{ pageSize: 20 }}
                 size="small"
               />
             )}

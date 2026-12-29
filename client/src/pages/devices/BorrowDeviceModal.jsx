@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Modal, Form, DatePicker, Input, Button, Alert, Typography, message, Select, Checkbox } from 'antd';
 import { LaptopOutlined, AppstoreAddOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { Skeleton } from '../../components/ui/skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { DATE_FORMAT } from '../../utils/date';
-import TimeWheelPicker from '../../components/TimeWheelPicker';
+import ReuiTimeField from '../../components/ReuiTimeField';
 
 const { Text, Title } = Typography;
 
@@ -15,6 +17,7 @@ export default function BorrowDeviceModal({ isOpen, onClose, device, onRequested
   const [error, setError] = useState('');
   const [lecturers, setLecturers] = useState([]);
   const [lecturersLoading, setLecturersLoading] = useState(false);
+  const showLecturersSkeleton = useDelayedLoading(lecturersLoading);
   const selectedAccessories = Form.useWatch('selected_accessories', form) || [];
 
   const availableAccessories = useMemo(() => {
@@ -106,6 +109,7 @@ export default function BorrowDeviceModal({ isOpen, onClose, device, onRequested
 
   return (
     <Modal
+      className="student-portal-modal"
       open={isOpen}
       onCancel={onClose}
       footer={null}
@@ -165,18 +169,21 @@ export default function BorrowDeviceModal({ isOpen, onClose, device, onRequested
               label="Lecturer Approver"
               rules={[{ required: true, message: 'Select a lecturer to review your request' }]}
             >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                placeholder="Select a registered lecturer"
-                loading={lecturersLoading}
-                disabled={lecturersLoading}
-                options={lecturers.map((lecturer) => ({
-                  value: lecturer.user_id,
-                  label: `${lecturer.name} (${lecturer.email})`,
-                }))}
-                notFoundContent="No registered lecturers found"
-              />
+              {showLecturersSkeleton ? (
+                <Skeleton style={{ width: '100%', height: 32 }} aria-label="Loading lecturer list" />
+              ) : (
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="Select a registered lecturer"
+                  disabled={lecturersLoading}
+                  options={lecturers.map((lecturer) => ({
+                    value: lecturer.user_id,
+                    label: `${lecturer.name} (${lecturer.email})`,
+                  }))}
+                  notFoundContent="No registered lecturers found"
+                />
+              )}
             </Form.Item>
           )}
 
@@ -270,10 +277,9 @@ export default function BorrowDeviceModal({ isOpen, onClose, device, onRequested
 
           <Form.Item
             name="returnTime"
-            label="Expected Return Time"
             rules={[{ required: true, message: 'Please select return time' }]}
           >
-            <TimeWheelPicker />
+            <ReuiTimeField label="Expected Return Time" />
           </Form.Item>
 
           <Form.Item

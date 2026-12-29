@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Modal, Form, Select, Input, Upload, Button, Alert, message, Typography } from 'antd';
-import { AlertOutlined, UploadOutlined, PlusOutlined } from '@ant-design/icons';
+import { AlertOutlined, PlusOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 
 const { Text } = Typography;
@@ -73,6 +73,7 @@ export default function NewIssueModal({ isOpen, onClose, onCreated }) {
 
   return (
     <Modal
+      className="student-portal-modal"
       open={isOpen}
       onCancel={onClose}
       footer={null}
@@ -80,7 +81,7 @@ export default function NewIssueModal({ isOpen, onClose, onCreated }) {
       centered
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <AlertOutlined style={{ color: '#DC2626' }} />
+          <AlertOutlined style={{ color: '#533afd' }} />
           <span>Report Facility Damage / Equipment Breakdown</span>
         </div>
       }
@@ -154,7 +155,7 @@ export default function NewIssueModal({ isOpen, onClose, onCreated }) {
           <Form.Item style={{ marginBottom: 0, marginTop: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
               <Button onClick={onClose}>Cancel</Button>
-              <Button type="primary" danger htmlType="submit" loading={loading} style={{ fontWeight: 600 }}>
+              <Button type="primary" htmlType="submit" loading={loading} style={{ fontWeight: 400 }}>
                 Submit Breakdown Ticket
               </Button>
             </div>

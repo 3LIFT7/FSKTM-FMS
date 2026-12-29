@@ -1,47 +1,35 @@
-const http = require('http');
+const request = require('./httpRequest');
 
-async function request(options, body = null) {
-  return new Promise((resolve, reject) => {
-    const req = http.request(options, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => {
-        try {
-          resolve({ status: res.statusCode, data: JSON.parse(data) });
-        } catch (e) {
-          resolve({ status: res.statusCode, raw: data });
-        }
-      });
-    });
-    req.on('error', reject);
-    if (body) {
-      req.write(JSON.stringify(body));
-    }
-    req.end();
-  });
-}
+async function run(requestFn = request) {
+  const email = process.env.FSKTM_TECHNICIAN_EMAIL;
+  const password = process.env.FSKTM_TECHNICIAN_PASSWORD;
+  if (!email || !password) {
+    throw new Error('Set FSKTM_TECHNICIAN_EMAIL and FSKTM_TECHNICIAN_PASSWORD before running this script.');
+  }
 
-async function run() {
   console.log('Logging in as technician...');
-  const loginRes = await request({
+  const loginRes = await requestFn({
     hostname: 'localhost',
     port: 5001,
     path: '/api/auth/login',
     method: 'POST',
     headers: { 'Content-Type': 'application/json' }
   }, {
-    email: 'technician@fsktm.um.edu.my',
-    password: 'Tech123!'
+    email,
+    password
   });
 
-  const token = loginRes.data.token;
+  const token = loginRes.data?.token;
+  if (!token) {
+    throw new Error('Technician login failed; check the configured credentials.');
+  }
   const authHeaders = {
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${token}`
   };
 
   console.log('Assigning device 37 to MRM (location 2) via locations update...');
-  const locUpdate = await request({
+  const locUpdate = await requestFn({
     hostname: 'localhost',
     port: 5001,
     path: '/api/locations/2',
@@ -60,7 +48,7 @@ async function run() {
   console.log('Loc update response:', locUpdate.status, locUpdate.data?.success);
 
   // Check device 37
-  const devCheck = await request({
+  const devCheck = await requestFn({
     hostname: 'localhost',
     port: 5001,
     path: '/api/devices/37',
@@ -75,4 +63,11 @@ async function run() {
   });
 }
 
-run().catch(console.error);
+if (require.main === module) {
+  run().catch((err) => {
+    console.error('Device assignment failed:', err);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { run };

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Spin } from 'antd';
 import { ArrowRight, ArrowUpRight, LockKeyhole, Mail, Wrench, UserCog, Zap } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -77,10 +77,10 @@ export default function StaffLogin() {
       <section className="academic-login__identity" aria-label="FSKTM identity">
         <div className="academic-login__identity-inner">
           <div className="academic-login__identity-copy">
-            <p className="academic-login__faculty">FACILITIES MANAGEMENT</p>
-            <h1>Operations behind every space.</h1>
+            <p className="academic-login__faculty">Facilities management</p>
+            <h1>Operations behind every space</h1>
             <p className="academic-login__description">
-              Sign in to coordinate rooms, equipment, and maintenance across FSKTM.
+              Sign in to coordinate rooms, equipment, and maintenance across FSKTM
             </p>
           </div>
           <div className="academic-login__identity-footer">
@@ -102,9 +102,9 @@ export default function StaffLogin() {
               <LockKeyhole size={19} strokeWidth={1.8} />
             </div>
             <div>
-              <p className="academic-login__eyebrow">STAFF PORTAL</p>
+              <p className="academic-login__eyebrow">Staff portal</p>
               <h2 id="staff-login-title">Staff sign in</h2>
-              <p className="academic-login__subheading">For technicians and lab managers.</p>
+              <p className="academic-login__subheading">For technicians and lab managers</p>
             </div>
           </div>
 
@@ -119,14 +119,13 @@ export default function StaffLogin() {
             />
           )}
 
-          {/* Temporary Demo Staff Access */}
-          <div className="academic-login__demo-section" style={{ marginTop: 0, marginBottom: 20 }} aria-label="Quick demo access for staff">
+          {/* Demo Staff Access */}
+          <div className="academic-login__demo-section" style={{ marginTop: 0, marginBottom: 20 }} aria-label="Demo staff access">
             <div className="academic-login__demo-heading">
               <span className="academic-login__demo-title">
                 <Zap size={14} aria-hidden="true" />
-                <span>Quick Demo Staff Access</span>
+                <span>Demo access</span>
               </span>
-              <span className="academic-login__demo-badge">DEV MODE</span>
             </div>
             <div className="academic-login__demo-grid">
               {STAFF_DEMO_ACCOUNTS.map((preset) => {

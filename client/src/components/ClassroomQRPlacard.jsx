@@ -1,13 +1,6 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { Button, Card, Descriptions, QRCode, Space, Tag, Typography, message } from 'antd';
-import {
-  CompassOutlined,
-  CopyOutlined,
-  DownloadOutlined,
-  LinkOutlined,
-  PrinterOutlined,
-  QrcodeOutlined,
-} from '@ant-design/icons';
+import { CompassOutlined, CopyOutlined, DownloadOutlined, LinkOutlined, PrinterOutlined, QrcodeOutlined } from '@ant-design/icons';
 
 const { Title, Text } = Typography;
 

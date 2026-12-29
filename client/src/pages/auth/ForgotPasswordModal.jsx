@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Modal, Form, Input, Button, Alert, Result } from 'antd';
 import { MailOutlined, KeyOutlined } from '@ant-design/icons';
 

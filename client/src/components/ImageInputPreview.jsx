@@ -1,14 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Form, Input, Button, Tag, Typography, Spin, Space, message } from 'antd';
-import {
-  UploadOutlined,
-  PictureOutlined,
-  CheckCircleOutlined,
-  WarningOutlined,
-  DeleteOutlined,
-  LinkOutlined,
-  ReloadOutlined
-} from '@ant-design/icons';
+import { useState, useRef, useEffect } from 'react';
+import { Form, Input, Button, Tag, Typography, Space, message } from 'antd';
+import { Skeleton } from './ui/skeleton';
+import useDelayedLoading from '../hooks/useDelayedLoading';
+import { UploadOutlined, PictureOutlined, CheckCircleOutlined, WarningOutlined, DeleteOutlined, LinkOutlined, ReloadOutlined } from '@ant-design/icons';
 
 const { Text } = Typography;
 
@@ -24,6 +18,7 @@ export default function ImageInputPreview({
   const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [loadStatus, setLoadStatus] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
+  const showPreviewSkeleton = useDelayedLoading(loadStatus === 'loading');
   const [retryKey, setRetryKey] = useState(0);
 
   // Live watch the field in the form
@@ -166,11 +161,12 @@ export default function ImageInputPreview({
 
       {/* Live Image Preview Box */}
       <div
+        className="image-input-preview"
         style={{
-          border: '1.5px dashed #CBD5E1',
+          border: '1.5px dashed var(--image-preview-border, #CBD5E1)',
           borderRadius: 12,
           padding: 12,
-          background: '#F8FAFC',
+          background: 'var(--image-preview-bg, #F8FAFC)',
           minHeight: 110,
           display: 'flex',
           flexDirection: 'column',
@@ -184,15 +180,13 @@ export default function ImageInputPreview({
         {imageUrl ? (
           <div style={{ width: '100%', textAlign: 'center' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <Text strong style={{ fontSize: 12, color: '#334155' }}>
+              <Text strong style={{ fontSize: 12, color: 'var(--image-preview-text, #334155)' }}>
                 <PictureOutlined style={{ marginRight: 6, color: '#2563EB' }} />
                 Live Preview
               </Text>
               <div>
-                {loadStatus === 'loading' && (
-                  <Tag color="processing" icon={<Spin size="small" style={{ marginRight: 4 }} />}>
-                    Loading image...
-                  </Tag>
+                {showPreviewSkeleton && (
+                  <Tag color="processing">Loading image...</Tag>
                 )}
                 {loadStatus === 'success' && (
                   <Tag color="success" icon={<CheckCircleOutlined />}>
@@ -224,18 +218,16 @@ export default function ImageInputPreview({
                 maxHeight: 180,
                 borderRadius: 8,
                 overflow: 'hidden',
-                background: '#E2E8F0',
-                border: '1px solid #E2E8F0',
+                background: 'var(--image-preview-bg, #E2E8F0)',
+                border: '1px solid var(--image-preview-border, #E2E8F0)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 position: 'relative',
               }}
             >
-              {loadStatus === 'loading' && (
-                <div style={{ padding: '28px 0', width: '100%', background: '#F1F5F9' }}>
-                  <Spin tip="Verifying image URL..." />
-                </div>
+              {showPreviewSkeleton && (
+                <div style={{ padding: '28px 12px', width: '100%' }} aria-busy="true" aria-label="Loading image preview"><Skeleton style={{ width: '100%', height: 94 }} /></div>
               )}
 
               <img
@@ -283,7 +275,7 @@ export default function ImageInputPreview({
         ) : (
           <div style={{ textAlign: 'center', padding: '16px 8px', color: '#94A3B8' }}>
             <PictureOutlined style={{ fontSize: 32, marginBottom: 8, color: '#CBD5E1' }} />
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#64748B' }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--image-preview-text, #64748B)' }}>
               No Facility Image Set
             </div>
             <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>

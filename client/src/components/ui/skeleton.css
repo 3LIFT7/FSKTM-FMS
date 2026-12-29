@@ -1,0 +1,76 @@
+.fms-loading-reserved-space { min-height: 100vh; }
+
+.fms-skeleton {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: hsl(var(--muted));
+  isolation: isolate;
+}
+
+.fms-skeleton::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 42%), transparent);
+  animation: fms-skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+:root.staff-portal-dark .fms-skeleton::after {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 9%), transparent);
+}
+
+@keyframes fms-skeleton-shimmer {
+  100% { transform: translateX(100%); }
+}
+
+.fms-skeleton-text { display: grid; gap: 8px; }
+.fms-skeleton-line { height: 12px; width: 100%; }
+.fms-skeleton-line-short { width: 68%; }
+.fms-skeleton-avatar { flex: 0 0 auto; border-radius: 50%; }
+.fms-skeleton-image { width: 100%; min-height: 140px; border-radius: 8px; }
+.fms-skeleton-button { width: 96px; height: 36px; border-radius: 6px; }
+.fms-skeleton-card { display: grid; gap: 16px; min-width: 0; padding: 20px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); }
+.fms-skeleton-title { width: 34%; height: 16px; }
+.fms-skeleton-label { width: 56%; height: 12px; }
+.fms-skeleton-metric { width: 42%; height: 30px; }
+.fms-skeleton-footnote { width: 70%; height: 11px; }
+.fms-skeleton-dashboard-card { gap: 12px; min-height: 126px; }
+.fms-skeleton-page-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; }
+.fms-skeleton-page-header > div:first-child { display: grid; gap: 10px; width: min(100%, 420px); }
+.fms-skeleton-heading { width: 220px; max-width: 70vw; height: 26px; }
+.fms-skeleton-subheading { width: 340px; max-width: 82vw; height: 13px; }
+.fms-skeleton-header-action { flex: 0 0 auto; }
+.fms-skeleton-table { display: grid; width: 100%; min-width: 520px; }
+.fms-skeleton-table-row { display: grid; grid-template-columns: repeat(var(--skeleton-columns, 5), minmax(0, 1fr)); align-items: center; gap: 16px; min-height: 48px; padding: 0 12px; border-bottom: 1px solid hsl(var(--border)); }
+.fms-skeleton-table-heading { min-height: 42px; background: hsl(var(--muted) / 0.45); }
+.fms-skeleton-table-cell { width: 78%; height: 12px; }
+.fms-skeleton-table-cell-short { width: 52%; }
+.fms-skeleton-dashboard { display: grid; gap: 24px; }
+.fms-skeleton-dashboard-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.fms-skeleton-dashboard-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.fms-skeleton-chart { min-height: 250px; align-content: start; }
+.fms-skeleton-chart .fms-skeleton-image { min-height: 170px; }
+.fms-skeleton-table-indicator { position: absolute; inset: 0; display: flex; align-items: flex-start; padding-top: 54px; overflow: hidden; }
+.fms-skeleton-table-indicator .fms-skeleton-table { min-width: 0; }
+.fms-skeleton-table-indicator .fms-skeleton-table-row { gap: 12px; }
+.ant-table-wrapper .ant-spin:has(> .ant-spin-section > .fms-skeleton-table-indicator) { min-height: 300px; }
+.fms-skeleton-room-detail { display: grid; gap: 16px; }
+.fms-notification-skeleton-list { display: grid; gap: 12px; padding: 8px 0; }
+.fms-notification-skeleton-item { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 12px; }
+.fms-notification-skeleton-item > div:last-child { display: grid; gap: 8px; }
+.ant-table-wrapper .ant-spin-section:has(> .fms-skeleton-table-indicator) { inset: 0; display: block; width: auto; height: auto; transform: none; }
+.ant-table-wrapper .fms-skeleton-table-indicator.ant-spin-dot { position: absolute; inset: 0; display: block; width: auto; height: auto; font-size: initial; line-height: normal; }
+
+@media (max-width: 767px) {
+  .fms-skeleton-dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .fms-skeleton-dashboard-panels { grid-template-columns: minmax(0, 1fr); }
+  .fms-skeleton-card { padding: 16px; }
+  .fms-skeleton-table-row { gap: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fms-skeleton::after { animation: none; transform: none; opacity: 0.25; }
+}

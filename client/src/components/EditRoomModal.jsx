@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { Modal, Form, Input, InputNumber, Select, Button, Space, Popconfirm, Alert, Typography, message , Table } from 'antd';
+import Table from './PortalTable';
+import { useState, useEffect } from 'react';
+import { Modal, Form, Input, InputNumber, Select, Button, Alert, Typography, message } from 'antd';
 import { AppstoreOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import StatusTag from './StatusTag';
 import ImageInputPreview from './ImageInputPreview';
+import { SkeletonText } from './ui/skeleton';
 
 const { Text } = Typography;
 
@@ -153,6 +155,7 @@ export default function EditRoomModal({ isOpen, onClose, location, onSaved }) {
 
   return (
     <Modal
+      className="facility-edit-modal"
       open={isOpen}
       onCancel={onClose}
       footer={null}
@@ -248,9 +251,8 @@ export default function EditRoomModal({ isOpen, onClose, location, onSaved }) {
                 style={{ flex: 1 }}
                 value={selectedDeviceToAssign}
                 onChange={setSelectedDeviceToAssign}
-                loading={loadingInventory}
                 disabled={loadingInventory || Boolean(inventoryError)}
-                notFoundContent={inventoryError || (loadingInventory ? 'Loading inventory…' : 'No unassigned hardware available')}
+                notFoundContent={inventoryError || (loadingInventory ? <div style={{ width: 220, padding: 10 }}><SkeletonText lines={2} /></div> : 'No unassigned hardware available')}
                 showSearch
                 filterOption={(input, opt) => (opt?.label ?? '').toLowerCase().includes(input.toLowerCase())}
                 options={allInventoryDevices

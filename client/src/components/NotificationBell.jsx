@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Alert, Badge, Button, Popover, Typography, Empty, Spin, Space, Tag, Grid, message } from 'antd';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Alert, Badge, Button, Popover, Typography, Empty, Space, Tag, Grid, message } from 'antd';
 import { BellOutlined, CheckOutlined, ClockCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 import dayjs from 'dayjs';
+import useDelayedLoading from '../hooks/useDelayedLoading';
+import { Skeleton, SkeletonAvatar } from './ui/skeleton';
 
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -25,6 +27,7 @@ export default function NotificationBell() {
   const isPhone = screens.sm === false;
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
+  const showSkeleton = useDelayedLoading(loading);
   const [open, setOpen] = useState(false);
   const [loadError, setLoadError] = useState('');
 
@@ -105,10 +108,10 @@ export default function NotificationBell() {
 
   const popoverContent = (
     <div style={{ width: isPhone ? 'calc(100vw - 44px)' : 360, maxWidth: 'calc(100vw - 44px)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingBottom: 10, marginBottom: 8, borderBottom: '1px solid #F1F5F9' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingBottom: 10, marginBottom: 8, borderBottom: '1px solid var(--staff-border, #F1F5F9)' }}>
         <Space size={6} wrap>
-          <BellOutlined style={{ color: '#1E3A8A', fontSize: 16 }} />
-          <Text strong style={{ fontSize: 14, color: '#0F172A' }}>System Notifications</Text>
+          <BellOutlined style={{ color: 'var(--staff-accent, #1E3A8A)', fontSize: 16 }} />
+          <Text strong style={{ fontSize: 14, color: 'var(--staff-text, #0F172A)' }}>System Notifications</Text>
           {unreadCount > 0 && <Tag color="red" style={{ margin: 0 }}>{unreadCount} new</Tag>}
         </Space>
         {unreadCount > 0 && <Button size="small" type="link" style={{ padding: 0, height: 'auto' }} icon={<CheckOutlined />} onClick={markAllRead}>Mark all read</Button>}
@@ -123,8 +126,10 @@ export default function NotificationBell() {
           action={<Button size="small" icon={<ReloadOutlined />} onClick={fetchNotifications}>Retry</Button>}
           style={{ marginBottom: 8 }}
         />
-      ) : loading && notifications.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '24px 0' }}><Spin size="small" /></div>
+      ) : loading && notifications.length === 0 && showSkeleton ? (
+        <div className="fms-notification-skeleton-list" aria-busy="true" aria-label="Loading notifications">
+          {Array.from({ length: 3 }, (_, index) => <div className="fms-notification-skeleton-item" key={index}><SkeletonAvatar size={32} /><div><Skeleton className="fms-skeleton-line" /><Skeleton className="fms-skeleton-line" style={{ width: '62%', marginTop: 8 }} /></div></div>)}
+        </div>
       ) : notifications.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<Text type="secondary">You’re all caught up. Updates to your requests and reports will appear here.</Text>} />
       ) : (
@@ -136,8 +141,8 @@ export default function NotificationBell() {
               onClick={() => markRead(item)}
               style={{
                 width: '100%', textAlign: 'left', padding: '11px 12px', borderRadius: 9,
-                background: item.read_at ? '#FFFFFF' : '#EFF6FF',
-                border: `1px solid ${item.read_at ? '#E2E8F0' : '#BFDBFE'}`,
+                background: item.read_at ? 'var(--staff-surface-solid, #FFFFFF)' : 'var(--staff-info-surface, #EFF6FF)',
+                border: `1px solid ${item.read_at ? 'var(--staff-border, #E2E8F0)' : 'var(--staff-info-border, #BFDBFE)'}`,
                 cursor: item.read_at ? 'default' : 'pointer',
               }}
               aria-label={`${item.read_at ? 'Read' : 'Unread'} notification: ${item.title}`}
@@ -146,13 +151,13 @@ export default function NotificationBell() {
                 <Tag color={TYPE_COLORS[item.type] || 'default'} style={{ margin: 0, fontSize: 10, fontWeight: 700 }}>
                   {TYPE_LABELS[item.type] || 'UPDATE'}
                 </Tag>
-                <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
+                <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                   <ClockCircleOutlined style={{ marginRight: 4 }} />
                   {dayjs(item.created_at).format('DD MMM, HH:mm')}
                 </Text>
               </div>
-              <Text strong style={{ display: 'block', fontSize: 13, color: '#0F172A', marginBottom: 3 }}>{item.title}</Text>
-              <Text style={{ display: 'block', fontSize: 12, color: '#475569', lineHeight: 1.45 }}>{item.message}</Text>
+              <Text strong style={{ display: 'block', fontSize: 13, color: 'var(--staff-text, #0F172A)', marginBottom: 3 }}>{item.title}</Text>
+              <Text style={{ display: 'block', fontSize: 12, color: 'var(--staff-text-secondary, #475569)', lineHeight: 1.45 }}>{item.message}</Text>
             </button>
           ))}
         </div>
@@ -176,10 +181,13 @@ export default function NotificationBell() {
       <Badge count={unreadCount} offset={[-2, 2]} overflowCount={99}>
         <Button
           type="text"
-          icon={<BellOutlined style={{ fontSize: 18, color: unreadCount > 0 ? '#DC2626' : '#475569' }} />}
+          icon={<BellOutlined style={{ fontSize: 18, color: unreadCount > 0 ? '#FB7185' : 'var(--staff-text-secondary, #475569)' }} />}
           shape="circle"
           aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-          style={{ background: unreadCount > 0 ? '#FEE2E2' : 'transparent', transition: 'all 0.2s ease' }}
+          style={{
+            background: unreadCount > 0 ? 'var(--staff-danger-bg, #FEE2E2)' : 'transparent',
+            transition: 'all 0.2s ease',
+          }}
         />
       </Badge>
     </Popover>

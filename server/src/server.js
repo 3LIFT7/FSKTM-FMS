@@ -7,6 +7,7 @@ const cookieParser = require('cookie-parser');
 const fs = require('fs');
 
 const { seedDatabase } = require('./db/seed');
+const { processExpiredRequests, startRequestLifecycle } = require('./services/requestLifecycleService');
 const authRoutes = require('./routes/auth');
 const locationRoutes = require('./routes/locations');
 const bookingRoutes = require('./routes/bookings');
@@ -81,6 +82,8 @@ async function startServer() {
   try {
     console.log('Initializing database schema and initial seed...');
     await seedDatabase();
+    await processExpiredRequests();
+    startRequestLifecycle();
 
     app.listen(PORT, () => {
       console.log(`=================================================`);

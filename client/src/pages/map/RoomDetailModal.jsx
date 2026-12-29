@@ -1,22 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { Drawer, Descriptions, Button, Space, Typography, Tag, Popconfirm, Spin, Alert, Modal, message , Table } from 'antd';
-import {
-  CalendarOutlined,
-  ToolOutlined,
-  EditOutlined,
-  LaptopOutlined,
-  EnvironmentOutlined,
-  CheckCircleOutlined,
-  CloseCircleOutlined,
-  QrcodeOutlined,
-  PictureOutlined
-} from '@ant-design/icons';
+import Table from '../../components/PortalTable';
+import { useState, useEffect } from 'react';
+import { Drawer, Descriptions, Button, Space, Typography, Tag, Popconfirm, Alert, Modal, message } from 'antd';
+import { CalendarOutlined, ToolOutlined, EditOutlined, QrcodeOutlined, PictureOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import EditRoomModal from '../../components/EditRoomModal';
 import EditDeviceModal from '../../components/EditDeviceModal';
 import ClassroomQRPlacard from '../../components/ClassroomQRPlacard';
 import StatusTag from '../../components/StatusTag';
 import dayjs from 'dayjs';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { Skeleton, SkeletonImage, SkeletonTable } from '../../components/ui/skeleton';
 
 const { Text, Title, Paragraph } = Typography;
 
@@ -24,6 +17,7 @@ export default function RoomDetailModal({ locationId, onClose, onBookClick, onSt
   const { isStaff, isManager, user } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [error, setError] = useState('');
   const [statusUpdating, setStatusUpdating] = useState(false);
   const approvedBookings = (data?.upcoming_bookings || []).filter(booking => booking.status === 'approved');
@@ -137,6 +131,7 @@ export default function RoomDetailModal({ locationId, onClose, onBookClick, onSt
   return (
     <>
       <Drawer
+        className={isStaff ? "facility-detail-drawer" : "student-portal-drawer facility-detail-drawer"}
         title={
           data ? (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -165,10 +160,14 @@ export default function RoomDetailModal({ locationId, onClose, onBookClick, onSt
           )
         }
       >
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '60px 0' }}>
-            <Spin size="large" />
+        {loading ? (showSkeleton ? (
+          <div className="fms-skeleton-room-detail" aria-busy="true" aria-label="Loading room details">
+            <Skeleton className="fms-skeleton-title" style={{ width: '62%' }} />
+            <SkeletonImage />
+            <div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><SkeletonTable rows={3} columns={2} /></div>
+            <div className="fms-skeleton-card"><Skeleton className="fms-skeleton-title" /><SkeletonTable rows={3} columns={3} /></div>
           </div>
+        ) : <div style={{ minHeight: 240 }} aria-busy="true" />
         ) : error ? (
           <Alert type="error" message={error} showIcon />
         ) : data ? (
@@ -302,8 +301,8 @@ export default function RoomDetailModal({ locationId, onClose, onBookClick, onSt
                       block
                       loading={statusUpdating}
                       style={{
-                        background: data.status === 'maintenance' ? '#16A34A' : '#F59E0B',
-                        borderColor: data.status === 'maintenance' ? '#16A34A' : '#F59E0B',
+                        background: data.status === 'maintenance' ? '#16A34A' : '#B45309',
+                        borderColor: data.status === 'maintenance' ? '#16A34A' : '#B45309',
                         color: '#FFFFFF',
                         fontWeight: 600,
                       }}
@@ -320,9 +319,9 @@ export default function RoomDetailModal({ locationId, onClose, onBookClick, onSt
                     onClick={() => setIsQRPlacardOpen(true)}
                     style={{
                       fontWeight: 600,
-                      color: '#1E3A8A',
-                      borderColor: '#93C5FD',
-                      background: '#EFF6FF'
+                      color: 'var(--facility-qr-text, #1E3A8A)',
+                      borderColor: 'var(--facility-qr-border, #93C5FD)',
+                      background: 'var(--facility-qr-bg, #EFF6FF)'
                     }}
                   >
                     View / Print Classroom QR Placard

@@ -1,5 +1,6 @@
+import Table from '../../components/ResponsiveTable';
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Tabs, Button, Input, Select, Tag, Space, Typography, Popconfirm, Modal, Form, Radio, Row, Col, Empty, Checkbox, Descriptions, Rate, message , Table } from 'antd';
+import { Card, Tabs, Button, Input, Select, Tag, Space, Typography, Popconfirm, Modal, Form, Radio, Row, Col, Empty, Checkbox, Descriptions, Rate, message  } from 'antd';
 import {
   LaptopOutlined,
   PlusOutlined,
@@ -23,6 +24,9 @@ import ImageInputPreview from '../../components/ImageInputPreview';
 import StatusTag from '../../components/StatusTag';
 import PageHeader from '../../components/PageHeader';
 import { formatDateTime } from '../../utils/date';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { skeletonTableLoading } from '../../components/ui/skeleton';
+import './DeviceManage.css';
 
 const { Text } = Typography;
 
@@ -46,6 +50,7 @@ export default function DeviceManage() {
   const [devices, setDevices] = useState([]);
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [approvingLoan, setApprovingLoan] = useState(null);
   const [approvalForm] = Form.useForm();
@@ -76,13 +81,15 @@ export default function DeviceManage() {
 
   useEffect(() => {
     fetchData();
+    const timer = setInterval(() => fetchData(true), 30000);
+    return () => clearInterval(timer);
   }, []);
 
-  async function fetchData() {
-    setLoading(true);
+  async function fetchData(silent = false) {
+    if (silent !== true) setLoading(true);
     try {
       const [loanRes, devRes, locRes] = await Promise.all([
-        fetch('/api/device-loans'),
+        fetch('/api/device-loans?include_history=true'),
         fetch('/api/devices'),
         fetch('/api/locations'),
       ]);
@@ -92,13 +99,13 @@ export default function DeviceManage() {
 
       const allLoans = loanData.success ? loanData.loans : [];
       const approvedCountByDevice = allLoans.reduce((counts, loan) => {
-        if (['approved', 'checked_out', 'returned'].includes(loan.status)) {
+        if (loan.status === 'returned' || (loan.archived_at && loan.status === 'approved')) {
           counts[loan.device_id] = (counts[loan.device_id] || 0) + 1;
         }
         return counts;
       }, {});
 
-      if (loanData.success) setLoans(allLoans);
+      if (loanData.success) setLoans(allLoans.filter((loan) => !loan.archived_at && loan.status !== 'returned'));
       if (devData.success) {
         setDevices(devData.devices.map((device) => ({
           ...device,
@@ -260,11 +267,11 @@ export default function DeviceManage() {
     const techEmail = record.technician_approver_email;
 
     return (
-      <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '12px 16px' }}>
-        <div style={{ fontWeight: 700, fontSize: 13, color: '#0F172A', marginBottom: 10 }}>
+      <div style={{ background: 'var(--staff-surface-subtle, #F8FAFC)', border: '1px solid var(--staff-border, #E2E8F0)', borderRadius: 10, padding: '12px 16px' }}>
+        <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--staff-text, #0F172A)', marginBottom: 10 }}>
           Complete Borrowing History Record — Loan #{record.loan_id}
         </div>
-        <Descriptions bordered size="small" column={{ xs: 1, sm: 2, md: 3 }} style={{ background: '#FFFFFF' }}>
+        <Descriptions bordered size="small" column={{ xs: 1, sm: 2, md: 3 }} style={{ background: 'var(--staff-surface, #FFFFFF)' }}>
           <Descriptions.Item label="Device Name">
             <Text strong>{record.device_name}</Text>
           </Descriptions.Item>
@@ -385,7 +392,7 @@ export default function DeviceManage() {
           <div style={{ fontSize: 11, color: '#64748B' }}>
             {record.matric_or_staff_id} • {record.user_role}
           </div>
-          <div style={{ fontSize: 11, color: '#94A3B8' }}>
+          <div className="device-borrower-email">
             {record.borrower_email}
           </div>
         </div>
@@ -400,7 +407,7 @@ export default function DeviceManage() {
           <div>
             <Text
               strong
-              style={{ color: '#1E3A8A', cursor: 'pointer' }}
+              className="device-loan-link"
               onClick={() => {
                 const dev = devices.find((d) => Number(d.device_id) === Number(record.device_id)) || {
                   device_id: record.device_id,
@@ -422,7 +429,7 @@ export default function DeviceManage() {
             {selAcc.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                 {selAcc.map((acc) => (
-                  <Tag key={acc} color="geekblue" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px', borderRadius: 4 }}>
+                  <Tag key={acc} color="geekblue" className="device-accessory-tag" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px', borderRadius: 4 }}>
                     + {acc}
                   </Tag>
                 ))}
@@ -438,7 +445,6 @@ export default function DeviceManage() {
       sorter: (a, b) =>
         new Date(a.created_at || a.checkout_time || a.expected_return_time) -
         new Date(b.created_at || b.checkout_time || b.expected_return_time),
-      defaultSortOrder: 'descend',
       render: (_, record) => {
         const returnDate = dayjs(record.expected_return_time);
         const isLate = record.status === 'checked_out' && dayjs().isAfter(returnDate);
@@ -447,7 +453,7 @@ export default function DeviceManage() {
         return (
           <Space orientation="vertical" size={2} style={{ fontSize: 11 }}>
             {record.checkout_time && (
-              <div style={{ color: '#2563EB' }}>
+              <div className="device-timeline-out">
                 <strong>Out:</strong> {formatDateTime(record.checkout_time)}
               </div>
             )}
@@ -455,7 +461,7 @@ export default function DeviceManage() {
               <strong>Due:</strong> {formatDateTime(record.expected_return_time)}
             </div>
             {record.actual_return_time && (
-              <div style={{ color: '#059669' }}>
+              <div className="device-timeline-returned">
                 <strong>Returned:</strong> {formatDateTime(record.actual_return_time)}
               </div>
             )}
@@ -566,42 +572,42 @@ export default function DeviceManage() {
                 src={record.image_url}
                 alt={record.name}
                 referrerPolicy="no-referrer"
-                style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover', border: '1px solid #E2E8F0', flexShrink: 0 }}
+                className="device-asset-thumb"
                 onError={(e) => { e.target.style.display = 'none'; }}
               />
             ) : (
-              <div style={{ width: 40, height: 40, borderRadius: 8, background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B', flexShrink: 0 }}>
+              <div className="device-asset-thumb-placeholder">
                 <LaptopOutlined />
               </div>
             )}
             <div>
-              <Text strong style={{ fontSize: 13, color: '#1E293B', display: 'block' }}>
+              <Text strong className="device-asset-name">
                 {record.name}
               </Text>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 11, color: '#64748B', fontFamily: 'monospace' }}>
+                <span className="device-asset-sn">
                   SN: {record.serial_number}
                 </span>
                 {record.barcode && (
-                  <span style={{ fontSize: 10, color: '#0369A1', background: '#E0F2FE', padding: '1px 5px', borderRadius: 4, fontFamily: 'monospace', fontWeight: 600 }}>
+                  <span className="device-pill device-pill--barcode">
                     <BarcodeOutlined style={{ marginRight: 2 }} />
                     {record.barcode}
                   </span>
                 )}
                 {accessories.length > 0 && (
-                  <span style={{ fontSize: 10, color: '#1E40AF', background: '#DBEAFE', padding: '1px 6px', borderRadius: 4, fontWeight: 600 }}>
+                  <span className="device-pill device-pill--accessories">
                     <AppstoreAddOutlined style={{ marginRight: 3 }} />
                     {accessories.length} {accessories.length === 1 ? 'Accessory' : 'Accessories'}
                   </span>
                 )}
                 {loanCount > 0 && (
-                  <span style={{ fontSize: 10, color: '#065F46', background: '#D1FAE5', padding: '1px 6px', borderRadius: 4, fontWeight: 600 }}>
+                  <span className="device-pill device-pill--loans">
                     <HistoryOutlined style={{ marginRight: 3 }} />
                     {loanCount} {loanCount === 1 ? 'Loan Record' : 'Loan Records'}
                   </span>
                 )}
                 {record.avg_rating && (
-                  <span style={{ fontSize: 10, color: '#92400E', background: '#FEF3C7', padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>
+                  <span className="device-pill device-pill--rating">
                     <StarFilled style={{ color: '#F59E0B', marginRight: 3 }} />
                     {record.avg_rating} ({record.rating_count})
                   </span>
@@ -624,9 +630,11 @@ export default function DeviceManage() {
       render: (_, record) => (
         <div>
           {record.is_loanable ? (
-            <Tag color="cyan">Portable Loan Pool</Tag>
+            <Tag style={{ margin: 0, background: 'var(--staff-surface-elevated)', border: 'none', color: 'var(--staff-text)' }}>
+              Portable loan pool
+            </Tag>
           ) : (
-            <Tag color="purple">
+            <Tag style={{ margin: 0, background: 'var(--staff-surface-elevated)', border: 'none', color: 'var(--staff-text-secondary)' }}>
               {record.location_name || `Room #${record.location_id}`}
             </Tag>
           )}
@@ -638,13 +646,13 @@ export default function DeviceManage() {
       dataIndex: 'barcode',
       key: 'barcode',
       render: (barcode) => barcode ? (
-        <Tag color="cyan" style={{ fontFamily: 'monospace', fontWeight: 600, padding: '2px 8px' }}>
+        <Tag style={{ margin: 0, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 500, padding: '2px 8px', background: 'var(--staff-surface-elevated)', border: 'none', color: 'var(--staff-text)' }}>
           <BarcodeOutlined style={{ marginRight: 4 }} />
           {barcode}
         </Tag>
       ) : (
-        <Text type="secondary" style={{ fontStyle: 'italic', fontSize: 12 }}>
-          -
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          —
         </Text>
       ),
     },
@@ -667,7 +675,7 @@ export default function DeviceManage() {
               setViewingDevice(record);
             }}
             title="View Device Borrowing History"
-            style={{ color: '#1E3A8A', borderColor: '#BFDBFE', background: '#EFF6FF', fontWeight: 600 }}
+            className="device-history-btn"
           >
             History ({record.approved_loan_count || 0})
           </Button>
@@ -704,7 +712,7 @@ export default function DeviceManage() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="device-manage-page" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
         title="Device Inventory & Loan Counter"
         subtitle="Manage hardware checkout approvals, track returns, rate returned equipment, and inspect per-device borrowing history."
@@ -721,16 +729,16 @@ export default function DeviceManage() {
                 addForm.resetFields();
                 setIsAddDeviceOpen(true);
               }}
-              style={{ fontWeight: 600 }}
             >
-              Add Hardware Asset
+              Add hardware asset
             </Button>
           </Space>
         }
       />
 
-      <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <Card bordered={false} className="device-manage-card">
         <Tabs
+          className="device-manage-tabs"
           activeKey={activeTab}
           onChange={setActiveTab}
           items={[
@@ -739,22 +747,20 @@ export default function DeviceManage() {
               label: (
                 <span>
                   <ClockCircleOutlined style={{ marginRight: 6 }} />
-                  Loan Requests &amp; Active Loans ({loans.length})
+                  <span className="device-tab-label-full">Loan Requests &amp; Active Loans ({loans.length})</span>
+                  <span className="device-tab-label-short">Loans ({loans.length})</span>
                 </span>
               ),
               children: (
                 <Table
+                  className="device-manage-loans-table"
                   dataSource={loans}
                   columns={loans.some((loan) => ['pending', 'pending_technician', 'approved', 'checked_out'].includes(loan.status))
                     ? loanColumns
                     : loanColumns.filter((column) => column.key !== 'actions')}
                   rowKey="loan_id"
-                  loading={loading}
+                  loading={skeletonTableLoading(showSkeleton, 6, 8)}
                   pagination={false}
-                  expandable={{
-                    expandedRowRender: renderExpandedLoanDetails,
-                    rowExpandable: () => true,
-                  }}
                   locale={{ emptyText: <Empty description="No equipment loan records" /> }}
                   size="small"
                 />
@@ -765,7 +771,8 @@ export default function DeviceManage() {
               label: (
                 <span>
                   <LaptopOutlined style={{ marginRight: 6 }} />
-                  Hardware Asset Inventory ({devices.length})
+                  <span className="device-tab-label-full">Hardware Asset Inventory ({devices.length})</span>
+                  <span className="device-tab-label-short">Inventory ({devices.length})</span>
                 </span>
               ),
               children: (
@@ -808,7 +815,7 @@ export default function DeviceManage() {
                     dataSource={filteredDevices}
                     columns={inventoryColumns}
                     rowKey="device_id"
-                    loading={loading}
+                    loading={skeletonTableLoading(showSkeleton, 6, 7)}
                     pagination={false}
                     locale={{ emptyText: <Empty description="No hardware equipment found" /> }}
                     size="small"
@@ -820,78 +827,6 @@ export default function DeviceManage() {
                       },
                       style: { cursor: 'pointer' },
                     })}
-                  />
-                </div>
-              ),
-            },
-            {
-              key: 'history',
-              label: (
-                <span>
-                  <HistoryOutlined style={{ marginRight: 6 }} />
-                  Device Borrowing History Log ({loans.length})
-                </span>
-              ),
-              children: (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <Row gutter={[16, 16]}>
-                    <Col xs={24} md={9}>
-                      <Input
-                        prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
-                        placeholder="Search history by borrower, matric ID, device, purpose, or accessory..."
-                        value={historySearch}
-                        onChange={(e) => setHistorySearch(e.target.value)}
-                        allowClear
-                      />
-                    </Col>
-                    <Col xs={12} md={9}>
-                      <Select
-                        showSearch
-                        optionFilterProp="label"
-                        style={{ width: '100%' }}
-                        value={historyDeviceFilter}
-                        onChange={setHistoryDeviceFilter}
-                        options={[
-                          { value: 'All', label: 'All Devices (Complete History)' },
-                          ...devices.map((d) => ({
-                            value: d.device_id,
-                            label: `${d.name} (${d.serial_number}) — ${d.approved_loan_count || 0} record(s)`,
-                          })),
-                        ]}
-                      />
-                    </Col>
-                    <Col xs={12} md={6}>
-                      <Select
-                        style={{ width: '100%' }}
-                        value={historyStatusFilter}
-                        onChange={setHistoryStatusFilter}
-                        options={[
-                          { value: 'All', label: 'All Loan Statuses' },
-                          { value: 'checked_out', label: 'Checked Out' },
-                          { value: 'returned', label: 'Returned' },
-                          { value: 'approved', label: 'Approved' },
-                          { value: 'pending_lecturer', label: 'Pending Lecturer' },
-                          { value: 'pending_technician', label: 'Pending Technician' },
-                          { value: 'rejected', label: 'Rejected' },
-                        ]}
-                      />
-                    </Col>
-                  </Row>
-
-                  <Table
-                    dataSource={filteredHistoryLoans}
-                    columns={filteredHistoryLoans.some((loan) => ['pending', 'pending_technician', 'approved', 'checked_out'].includes(loan.status))
-                      ? loanColumns
-                      : loanColumns.filter((column) => column.key !== 'actions')}
-                    rowKey="loan_id"
-                    loading={loading}
-                    pagination={{ pageSize: 10 }}
-                    expandable={{
-                      expandedRowRender: renderExpandedLoanDetails,
-                      defaultExpandAllRows: false,
-                    }}
-                    locale={{ emptyText: <Empty description="No device borrowing history records matching your filter" /> }}
-                    size="small"
                   />
                 </div>
               ),
@@ -923,14 +858,14 @@ export default function DeviceManage() {
       >
         {returningLoan && (
           <div style={{ marginTop: 12 }}>
-            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '12px 14px', marginBottom: 16 }}>
-              <div style={{ fontWeight: 700, fontSize: 14, color: '#0F172A' }}>{returningLoan.device_name}</div>
+            <div style={{ background: 'var(--staff-surface-subtle, #F8FAFC)', border: '1px solid var(--staff-border, #E2E8F0)', borderRadius: 10, padding: '12px 14px', marginBottom: 16 }}>
+              <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--staff-text, #0F172A)' }}>{returningLoan.device_name}</div>
               <div style={{ fontSize: 12, color: '#64748B', fontFamily: 'monospace' }}>
                 SN: {returningLoan.serial_number} • Borrower: {returningLoan.borrower_name} ({returningLoan.matric_or_staff_id})
               </div>
               {Array.isArray(returningLoan.selected_accessories) && returningLoan.selected_accessories.length > 0 && (
                 <div style={{ marginTop: 8 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#1E293B', marginBottom: 4 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--staff-text, #1E293B)', marginBottom: 4 }}>
                     Verify Borrowed Accessories Returned:
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -995,8 +930,8 @@ export default function DeviceManage() {
         destroyOnClose
       >
         {Array.isArray(approvingLoan?.selected_accessories) && approvingLoan.selected_accessories.length > 0 && (
-          <div style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: 8, padding: '10px 12px', marginBottom: 12 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#0F172A', marginBottom: 4 }}>
+          <div style={{ background: 'var(--staff-info-surface, #F0F9FF)', border: '1px solid var(--staff-info-border, #BAE6FD)', borderRadius: 8, padding: '10px 12px', marginBottom: 12 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--staff-text, #0F172A)', marginBottom: 4 }}>
               Requested Optional Accessories:
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -1047,7 +982,7 @@ export default function DeviceManage() {
             <Input />
           </Form.Item>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <div className="staff-form-grid-2">
             <Form.Item name="serial_number" label="Serial Number" rules={[{ required: true, message: 'Please enter serial number' }]}>
               <Input style={{ textTransform: 'uppercase' }} />
             </Form.Item>
@@ -1107,8 +1042,8 @@ export default function DeviceManage() {
           {/* Optional Accessories Check & Selector */}
           <div
             style={{
-              background: addHasAccessories ? '#F0F9FF' : '#F8FAFC',
-              border: `1px solid ${addHasAccessories ? '#BAE6FD' : '#E2E8F0'}`,
+              background: addHasAccessories ? 'var(--staff-info-surface, #F0F9FF)' : 'var(--staff-surface-subtle, #F8FAFC)',
+              border: `1px solid ${addHasAccessories ? 'var(--staff-info-border, #BAE6FD)' : 'var(--staff-border, #E2E8F0)'}`,
               borderRadius: 10,
               padding: '12px 14px',
               marginBottom: 16,
@@ -1124,7 +1059,7 @@ export default function DeviceManage() {
                   addForm.setFieldsValue({ accessories: [] });
                 }
               }}
-              style={{ fontWeight: 600, color: '#0F172A' }}
+              style={{ fontWeight: 600, color: 'var(--staff-text, #0F172A)' }}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <AppstoreAddOutlined style={{ color: '#2563EB' }} />
@@ -1139,7 +1074,7 @@ export default function DeviceManage() {
               <div style={{ marginTop: 12 }}>
                 <Form.Item
                   name="accessories"
-                  label={<span style={{ fontSize: 12, fontWeight: 600, color: '#1E293B' }}>Available Accessories for This Device</span>}
+                  label={<span style={{ fontSize: 12, fontWeight: 600, color: 'var(--staff-text, #1E293B)' }}>Available Accessories for This Device</span>}
                   style={{ marginBottom: 8 }}
                 >
                   <Select

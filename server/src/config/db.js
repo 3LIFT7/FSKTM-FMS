@@ -166,7 +166,9 @@ async function withTransaction(fn) {
     } catch (err) {
       try {
         await client.query('ROLLBACK');
-      } catch (_) {}
+      } catch (rollbackError) {
+        console.error('Failed to roll back transaction:', rollbackError);
+      }
       throw err;
     } finally {
       client.release();
@@ -195,7 +197,9 @@ async function withTransaction(fn) {
   } catch (err) {
     try {
       await db.exec('ROLLBACK');
-    } catch (_) {}
+    } catch (rollbackError) {
+      console.error('Failed to roll back transaction:', rollbackError);
+    }
     throw err;
   } finally {
     releaseLock();

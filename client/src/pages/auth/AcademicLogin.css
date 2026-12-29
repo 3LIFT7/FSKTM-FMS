@@ -13,6 +13,60 @@
   font-family: Inter, system-ui, sans-serif;
 }
 
+.academic-login {
+  --auth-ink: #111827;
+  --auth-muted: #4B5565;
+  --auth-line: rgba(17, 24, 39, 0.08);
+  --auth-blue: #1E3A8A;
+  --auth-blue-dark: #111827;
+  background: #FFFFFF;
+  color: var(--auth-ink);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.academic-login__identity {
+  border-right: 1px solid var(--auth-line);
+  background: #F5F7FA !important;
+  color: var(--auth-ink);
+}
+
+.academic-login__identity::before,
+.academic-login__identity::after { display: none; }
+.academic-login__brand { border: 1px solid var(--auth-line); border-radius: 8px; }
+.academic-login__identity-copy h1 { color: var(--auth-ink); font-size: 48px; font-weight: 500; letter-spacing: -0.02em; }
+.academic-login__faculty,
+.academic-login__description,
+.academic-login__identity-footer { color: var(--auth-muted); }
+.academic-login__status-dot { background: #1E3A8A; box-shadow: none; }
+.academic-login__watermark { color: rgba(17, 24, 39, 0.03); font-weight: 500; }
+.academic-login__heading-icon { border-radius: 8px; background: #EEF2FF; color: #1E3A8A; }
+.academic-login__eyebrow { color: #6B7487; font-weight: 500; letter-spacing: 0 !important; text-transform: none !important; }
+.academic-login__heading h2 { color: #111827; font-weight: 500; }
+.academic-login__subheading { color: #4B5565; }
+.academic-login__google-button { min-height: 44px; border-color: rgba(17, 24, 39, 0.14); border-radius: 8px; color: #1E3A8A; font-weight: 500; }
+.academic-login__google-button:hover:not(:disabled) { border-color: #1E3A8A; background: #F5F7FA; }
+.academic-login__google-button:focus-visible,
+.academic-login__staff-link:focus-visible,
+.academic-login__brand:focus-visible,
+.staff-login__submit.ant-btn:focus-visible,
+.staff-login__form-options .ant-btn:focus-visible { outline-color: #1E3A8A; }
+.academic-login__role-row { border-color: rgba(17, 24, 39, 0.08); border-radius: 8px; background: #FFFFFF; }
+.academic-login__role-icon,
+.academic-login__role-heading svg,
+.academic-login__staff-link { color: #1E3A8A; }
+.academic-login__footer { border-top-color: rgba(17, 24, 39, 0.08); }
+.staff-login__form .ant-input-affix-wrapper { border-color: rgba(17, 24, 39, 0.14); border-radius: 8px; }
+.staff-login__form .ant-input-affix-wrapper:hover,
+.staff-login__form .ant-input-affix-wrapper-focused { border-color: #1E3A8A; box-shadow: none; }
+.staff-login__submit.ant-btn-primary { min-height: 44px; border-color: #1E3A8A; border-radius: 8px; background: #1E3A8A; font-weight: 500; }
+.staff-login__submit.ant-btn-primary:hover { border-color: #172E6E; background: #172E6E; }
+
+@media (max-width: 760px) {
+  .academic-login__content { background: #fff; }
+  .academic-login__identity-copy h1 { font-size: 42px; }
+}
+
 .academic-login__identity {
   position: relative;
   display: flex;
@@ -518,6 +572,45 @@
   }
 }
 
+/* Final portal tokens override the legacy auth palette above. */
+.academic-login { background: #fff; color: #0F172A; }
+.academic-login__identity { border-right: 1px solid #E2E8F0; background: #f8fafd !important; color: #0F172A; }
+.academic-login__identity::before,
+.academic-login__identity::after { display: none; }
+.academic-login__brand { border: 1px solid #E2E8F0; border-radius: 4px; }
+.academic-login__identity-copy h1 { color: #0F172A; font-size: 56px; font-weight: 300; letter-spacing: -.025em; }
+.academic-login__faculty,
+.academic-login__description,
+.academic-login__identity-footer { color: #50617a; }
+.academic-login__status-dot { background: #1E3A8A; box-shadow: none; }
+.academic-login__watermark { color: rgb(6 27 49 / 3%); font-weight: 300; }
+.academic-login__heading-icon { border-radius: 4px; background: #DBEAFE; color: #1E3A8A; }
+.academic-login__eyebrow { color: #64748B; font-weight: 400; }
+.academic-login__heading h2 { color: #0F172A; font-weight: 300; }
+.academic-login__subheading { color: #50617a; }
+.academic-login__google-button { min-height: 48px; border-color: #93C5FD; border-radius: 4px; color: #1E3A8A; font-weight: 400; }
+.academic-login__google-button:hover:not(:disabled) { border-color: #1E3A8A; background: #f8fafd; }
+.academic-login__google-button:focus-visible,
+.academic-login__staff-link:focus-visible,
+.academic-login__brand:focus-visible,
+.staff-login__submit.ant-btn:focus-visible,
+.staff-login__form-options .ant-btn:focus-visible { outline-color: #1E3A8A; }
+.academic-login__role-row { border-color: #E2E8F0; border-radius: 4px; background: #fff; }
+.academic-login__role-icon,
+.academic-login__role-heading svg,
+.academic-login__staff-link { color: #1E3A8A; }
+.academic-login__footer { border-top-color: #E2E8F0; }
+.staff-login__form .ant-input-affix-wrapper { border-color: #E2E8F0; border-radius: 4px; }
+.staff-login__form .ant-input-affix-wrapper:hover,
+.staff-login__form .ant-input-affix-wrapper-focused { border-color: #1E3A8A; box-shadow: 0 0 0 2px rgb(83 58 253 / 12%); }
+.staff-login__submit.ant-btn-primary { min-height: 48px; border-color: #1E3A8A; border-radius: 4px; background: #1E3A8A; font-weight: 400; }
+.staff-login__submit.ant-btn-primary:hover { border-color: #2563EB; background: #2563EB; }
+
+@media (max-width: 760px) {
+  .academic-login__content { background: #fff; }
+  .academic-login__identity-copy h1 { font-size: 42px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .academic-login__google-button {
     transition: none;
@@ -624,4 +717,35 @@
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .academic-login__content {
+    padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+
+  .staff-login__form .ant-input,
+  .staff-login__form .ant-input-password input {
+    font-size: 16px;
+  }
+
+  .staff-login__form-options {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 12px;
+  }
+}
+
+@media (max-width: 460px) {
+  .academic-login__demo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .academic-login__brand--content {
+    margin-bottom: 28px;
+  }
+
+  .academic-login__heading {
+    margin-bottom: 22px;
+  }
 }

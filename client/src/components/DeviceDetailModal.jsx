@@ -1,20 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Modal, Descriptions, Tag, Button, Typography, Space, message, Tabs, Empty, Spin, Rate , Table } from 'antd';
-import {
-  LaptopOutlined,
-  EditOutlined,
-  BarcodeOutlined,
-  FileTextOutlined,
-  EnvironmentOutlined,
-  CopyOutlined,
-  AppstoreAddOutlined,
-  HistoryOutlined,
-  StarFilled,
-  PrinterOutlined,
-} from '@ant-design/icons';
+import Table from './PortalTable';
+import { useState, useEffect, useRef } from 'react';
+import { Modal, Descriptions, Tag, Button, Typography, Space, message, Tabs, Empty, Rate } from 'antd';
+import { LaptopOutlined, EditOutlined, BarcodeOutlined, FileTextOutlined, EnvironmentOutlined, CopyOutlined, AppstoreAddOutlined, HistoryOutlined, StarFilled, PrinterOutlined, CloseOutlined } from '@ant-design/icons';
 import StatusTag from './StatusTag';
 import { formatDateTime } from '../utils/date';
 import { useAuth } from '../context/AuthContext';
+import useDelayedLoading from '../hooks/useDelayedLoading';
+import { SkeletonTable } from './ui/skeleton';
+import './DeviceDetailModal.css';
 
 const { Text, Paragraph } = Typography;
 
@@ -31,6 +24,7 @@ export default function DeviceDetailModal({
   const [activeTab, setActiveTab] = useState(isStaff ? initialTab : 'details');
   const [fullDevice, setFullDevice] = useState(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const showHistorySkeleton = useDelayedLoading(loadingDetails);
   const historyPrintRef = useRef(null);
 
   useEffect(() => {
@@ -69,9 +63,8 @@ export default function DeviceDetailModal({
     ? currentDevice.recent_loans
     : [];
 
-  // Keep the complete approved loan lifecycle; omit requests still awaiting approval and rejected loans.
   const approvedLoanHistory = loanHistory.filter((loan) =>
-    ['approved', 'checked_out', 'returned'].includes(loan.status)
+    loan.status === 'returned' || (loan.archived_at && loan.status === 'approved')
   );
   const totalBorrowed = approvedLoanHistory.length;
 
@@ -182,15 +175,18 @@ export default function DeviceDetailModal({
 
   return (
     <Modal
+      className="device-detail-modal"
+      wrapClassName="device-detail-modal-wrap"
       open={isOpen}
       onCancel={onClose}
+      closable={false}
       footer={
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text type="secondary" style={{ fontSize: 12 }}>
+        <div className="device-detail-footer">
+          <span className="device-detail-footer-meta">
             Asset ID: #{currentDevice.device_id}{isStaff ? ` • Total Loan Records: ${totalBorrowed}` : ''}
-          </Text>
-          <Space>
-            <Button onClick={onClose}>Close</Button>
+          </span>
+          <div className="device-detail-footer-actions">
+            <Button className="device-detail-close-action" onClick={onClose}>Close</Button>
             {canEdit && onEdit && (
               <Button
                 type="primary"
@@ -203,36 +199,27 @@ export default function DeviceDetailModal({
                 Edit Asset
               </Button>
             )}
-          </Space>
+          </div>
         </div>
       }
       centered
       destroyOnClose
       width={780}
       title={
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: 24 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 8,
-                background: '#EFF6FF',
-                color: '#1E3A8A',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 18,
-              }}
-            >
+        <div className="device-detail-header">
+          <div className="device-detail-header-left">
+            <div className="device-detail-header-icon">
               <LaptopOutlined />
             </div>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 16, color: '#0F172A', lineHeight: 1.2 }}>
+            <div className="device-detail-header-text">
+              <div className="device-detail-header-title">
                 {currentDevice.name}
               </div>
-              <div style={{ fontSize: 12, color: '#64748B', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="device-detail-header-subtitle">
                 <span>{currentDevice.category || 'Hardware'} • SN: {currentDevice.serial_number}</span>
+                <span className="device-detail-status-mobile">
+                  <StatusTag status={currentDevice.status} />
+                </span>
                 {isStaff && currentDevice.avg_rating && (
                   <Tag color="gold" style={{ margin: 0, fontWeight: 700, fontSize: 11 }}>
                     <StarFilled style={{ color: '#F59E0B', marginRight: 3 }} />
@@ -242,11 +229,25 @@ export default function DeviceDetailModal({
               </div>
             </div>
           </div>
-          <StatusTag status={currentDevice.status} />
+          <div className="device-detail-header-actions">
+            <span className="device-detail-status-desktop">
+              <StatusTag status={currentDevice.status} />
+            </span>
+            <button
+              type="button"
+              className="device-detail-close-btn"
+              onClick={onClose}
+              aria-label="Close modal"
+              title="Close"
+            >
+              <CloseOutlined style={{ fontSize: 14 }} />
+            </button>
+          </div>
         </div>
       }
     >
       <Tabs
+        className="device-detail-tabs"
         activeKey={activeTab}
         onChange={setActiveTab}
         items={[
@@ -255,22 +256,15 @@ export default function DeviceDetailModal({
             label: (
               <span>
                 <FileTextOutlined style={{ marginRight: 6 }} />
-                Asset Specs &amp; Details
+                <span className="device-detail-tab-full">Asset Specs &amp; Details</span>
+                <span className="device-detail-tab-short">Specs &amp; Details</span>
               </span>
             ),
             children: (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 4 }}>
+              <div className="device-detail-specs-stack">
                 {/* Device Image Banner if available */}
                 {currentDevice.image_url && (
-                  <div
-                    style={{
-                      borderRadius: 12,
-                      overflow: 'hidden',
-                      border: '1px solid #E2E8F0',
-                      maxHeight: 180,
-                      background: '#F8FAFC',
-                    }}
-                  >
+                  <div className="device-detail-image-wrap">
                     <img
                       src={currentDevice.image_url}
                       alt={currentDevice.name}
@@ -284,34 +278,17 @@ export default function DeviceDetailModal({
                 )}
 
                 {/* Barcode & Serial Identifiers Section */}
-                <div
-                  style={{
-                    background: '#F8FAFC',
-                    border: '1px solid #E2E8F0',
-                    borderRadius: 12,
-                    padding: '14px 16px',
-                  }}
-                >
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <BarcodeOutlined style={{ color: '#2563EB' }} />
+                <div className="device-detail-id-card">
+                  <div className="device-detail-id-heading">
+                    <BarcodeOutlined style={{ color: '#3B82F6' }} />
                     <span>Asset Identifiers &amp; Barcode</span>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                  <div className="device-detail-id-grid">
                     {/* Barcode Block */}
-                    <div
-                      style={{
-                        background: '#FFFFFF',
-                        border: '1.5px solid #CBD5E1',
-                        borderRadius: 8,
-                        padding: '10px 12px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                      }}
-                    >
+                    <div className="device-detail-id-box device-detail-id-box--barcode">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                        <span className="device-detail-id-label">
                           Barcode Number
                         </span>
                         {currentDevice.barcode && (
@@ -320,7 +297,7 @@ export default function DeviceDetailModal({
                             size="small"
                             icon={<CopyOutlined />}
                             onClick={copyBarcode}
-                            style={{ fontSize: 11, height: 22, padding: '0 6px', color: '#2563EB' }}
+                            className="device-detail-copy-btn"
                           >
                             Copy
                           </Button>
@@ -329,31 +306,16 @@ export default function DeviceDetailModal({
 
                       {currentDevice.barcode ? (
                         <div>
-                          <div
-                            style={{
-                              height: 24,
-                              display: 'flex',
-                              alignItems: 'stretch',
-                              gap: 2,
-                              marginBottom: 6,
-                              padding: '2px 4px',
-                              background: '#F8FAFC',
-                              borderRadius: 4,
-                              justifyContent: 'center',
-                            }}
-                            title={currentDevice.barcode}
-                          >
+                          <div className="device-detail-barcode-strip" title={currentDevice.barcode}>
                             {[2, 1, 3, 1, 2, 4, 1, 3, 2, 1, 4, 2, 1, 3, 2, 4, 1, 2, 3, 1, 2, 1].map((w, i) => (
                               <div
                                 key={i}
-                                style={{
-                                  width: w,
-                                  background: i % 2 === 0 ? '#0F172A' : 'transparent',
-                                }}
+                                className={i % 2 === 0 ? 'device-detail-barcode-bar-dark' : undefined}
+                                style={{ width: w }}
                               />
                             ))}
                           </div>
-                          <Text code copyable={false} style={{ fontSize: 12, fontWeight: 700, display: 'block', textAlign: 'center', color: '#0F172A' }}>
+                          <Text code copyable={false} className="device-detail-barcode-text">
                             {currentDevice.barcode}
                           </Text>
                         </div>
@@ -365,19 +327,9 @@ export default function DeviceDetailModal({
                     </div>
 
                     {/* Serial Number Block */}
-                    <div
-                      style={{
-                        background: '#FFFFFF',
-                        border: '1px solid #E2E8F0',
-                        borderRadius: 8,
-                        padding: '10px 12px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                      }}
-                    >
+                    <div className="device-detail-id-box">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                        <span className="device-detail-id-label">
                           Serial Number (SN)
                         </span>
                         {currentDevice.serial_number && (
@@ -386,14 +338,14 @@ export default function DeviceDetailModal({
                             size="small"
                             icon={<CopyOutlined />}
                             onClick={copySerial}
-                            style={{ fontSize: 11, height: 22, padding: '0 6px', color: '#2563EB' }}
+                            className="device-detail-copy-btn"
                           >
                             Copy
                           </Button>
                         )}
                       </div>
                       <div style={{ padding: '8px 0' }}>
-                        <Text code style={{ fontSize: 13, fontWeight: 700, color: '#1E3A8A' }}>
+                        <Text code className="device-detail-serial-text">
                           {currentDevice.serial_number}
                         </Text>
                       </div>
@@ -403,33 +355,18 @@ export default function DeviceDetailModal({
 
                 {/* Technical Specifications & Notes Section */}
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#1E293B', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <FileTextOutlined style={{ color: '#2563EB' }} />
+                  <div className="device-detail-section-title">
+                    <FileTextOutlined style={{ color: '#3B82F6' }} />
                     <span>Technical Specifications &amp; Notes</span>
                   </div>
 
-                  <div
-                    style={{
-                      background: '#F0F9FF',
-                      border: '1px solid #BAE6FD',
-                      borderRadius: 10,
-                      padding: '14px 16px',
-                    }}
-                  >
+                  <div className="device-detail-specs-box">
                     {currentDevice.specs ? (
-                      <Paragraph
-                        style={{
-                          margin: 0,
-                          fontSize: 13,
-                          lineHeight: 1.6,
-                          color: '#0C4A6E',
-                          whiteSpace: 'pre-line',
-                        }}
-                      >
+                      <Paragraph className="device-detail-specs-text">
                         {currentDevice.specs}
                       </Paragraph>
                     ) : (
-                      <div style={{ color: '#64748B', fontStyle: 'italic', fontSize: 12 }}>
+                      <div className="device-detail-specs-empty">
                         No technical specifications or notes recorded for this hardware item.
                       </div>
                     )}
@@ -438,22 +375,15 @@ export default function DeviceDetailModal({
 
                 {/* Optional Accessories Section */}
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#1E293B', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <AppstoreAddOutlined style={{ color: '#2563EB' }} />
+                  <div className="device-detail-section-title">
+                    <AppstoreAddOutlined style={{ color: '#3B82F6' }} />
                     <span>Optional Accessories</span>
                   </div>
-                  <div
-                    style={{
-                      background: '#F8FAFC',
-                      border: '1px solid #E2E8F0',
-                      borderRadius: 10,
-                      padding: '12px 16px',
-                    }}
-                  >
+                  <div className="device-detail-accessories-box">
                     {accessories.length > 0 ? (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                         {accessories.map((acc) => (
-                          <Tag key={acc} color="geekblue" style={{ margin: 0, borderRadius: 6, fontWeight: 500 }}>
+                          <Tag key={acc} color="geekblue" className="device-detail-accessory-tag" style={{ margin: 0, borderRadius: 6, fontWeight: 500 }}>
                             {acc}
                           </Tag>
                         ))}
@@ -467,7 +397,7 @@ export default function DeviceDetailModal({
                 </div>
 
                 {/* Hardware Details Table */}
-                <Descriptions bordered size="small" column={1}>
+                <Descriptions className="device-detail-descriptions" bordered size="small" column={1}>
                   <Descriptions.Item label="Category">
                     <Tag color="blue">{currentDevice.category || 'General'}</Tag>
                   </Descriptions.Item>
@@ -497,8 +427,8 @@ export default function DeviceDetailModal({
 
                   {currentDevice.location_name && (
                     <Descriptions.Item label="Assigned Location">
-                      <span style={{ fontWeight: 600, color: '#1E293B' }}>
-                        <EnvironmentOutlined style={{ marginRight: 6, color: '#2563EB' }} />
+                      <span className="device-detail-location-text">
+                        <EnvironmentOutlined style={{ marginRight: 6, color: '#3B82F6' }} />
                         {currentDevice.location_name}
                         {currentDevice.location_code ? ` (${currentDevice.location_code})` : ''}
                         {currentDevice.location_floor ? ` — ${currentDevice.location_floor?.startsWith('Blok') ? currentDevice.location_floor : `Floor ${currentDevice.location_floor}`}` : ''}
@@ -520,36 +450,49 @@ export default function DeviceDetailModal({
                   label: (
                     <span>
                       <HistoryOutlined style={{ marginRight: 6 }} />
-                      Borrowing History ({totalBorrowed})
+                      <span className="device-detail-tab-full">Borrowing History ({totalBorrowed})</span>
+                      <span className="device-detail-tab-short">History ({totalBorrowed})</span>
                     </span>
                   ),
                   children: (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 4 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                        <Text type="secondary">{totalBorrowed} approved record{totalBorrowed === 1 ? '' : 's'}</Text>
-                        <Button icon={<PrinterOutlined />} onClick={printBorrowingHistory} disabled={loadingDetails || totalBorrowed === 0}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      <div className="device-detail-history-toolbar">
+                        <span className="device-detail-history-count">
+                          {totalBorrowed} approved record{totalBorrowed === 1 ? '' : 's'}
+                        </span>
+                        <Button
+                          className="device-detail-print-btn"
+                          icon={<PrinterOutlined />}
+                          onClick={printBorrowingHistory}
+                          disabled={loadingDetails || totalBorrowed === 0}
+                        >
                           Print History
                         </Button>
                       </div>
 
                       <div ref={historyPrintRef}>
-                        {loadingDetails ? (
-                          <div style={{ textAlign: 'center', padding: '40px 0' }}><Spin /></div>
+                        {loadingDetails && showHistorySkeleton ? (
+                          <div aria-busy="true" aria-label="Loading borrowing history"><SkeletonTable rows={5} columns={5} /></div>
+                        ) : totalBorrowed === 0 ? (
+                          <div className="device-detail-history-empty">
+                            <Empty description="No approved borrowing history for this device." />
+                          </div>
                         ) : (
-                          <Table
-                            columns={historyColumns}
-                            dataSource={approvedLoanHistory}
-                            rowKey="loan_id"
-                            size="small"
-                            pagination={{ pageSize: 6, hideOnSinglePage: true, showSizeChanger: false }}
-                            scroll={{ x: 720 }}
-                            locale={{ emptyText: <Empty description="No approved borrowing history for this device." /> }}
-                          />
+                          <div className="device-detail-history-table-wrap">
+                            <Table
+                              columns={historyColumns}
+                              dataSource={approvedLoanHistory}
+                              rowKey="loan_id"
+                              size="small"
+                              pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
+                              scroll={{ x: 'max-content' }}
+                            />
+                          </div>
                         )}
                       </div>
                     </div>
-            ),
-          },
+                  ),
+                },
               ]
             : []),
         ]}

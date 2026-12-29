@@ -1,21 +1,18 @@
-import React, { useState, useEffect } from 'react';
-import { Card, Tabs, Button, Popconfirm, Empty, Space, Typography, Tag, Modal, Form, Rate, Input, message , Table } from 'antd';
-import {
-  CalendarOutlined,
-  LaptopOutlined,
-  AlertOutlined,
-  DeleteOutlined,
-  StarFilled,
-  StarOutlined,
-} from '@ant-design/icons';
+import Table from '../../components/ResponsiveTable';
+import { useState, useEffect, useMemo } from 'react';
+import { Card, Tabs, Button, Popconfirm, Empty, Space, Typography, Tag, message } from 'antd';
+import { CalendarOutlined, LaptopOutlined, AlertOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import StatusTag from '../../components/StatusTag';
 import { formatDateTime } from '../../utils/date';
+import { isBookingEnded, isLoanEnded } from '../../utils/activity';
 import PageHeader from '../../components/PageHeader';
+import useDelayedLoading from '../../hooks/useDelayedLoading';
+import { skeletonTableLoading } from '../../components/ui/skeleton';
 
 const { Text } = Typography;
 const RATING_DESC = ['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'];
-const ACTIVITY_PAGE_SIZE = 25;
+const ACTIVITY_PAGE_SIZE = 20;
 const activityPagination = {
   pageSize: ACTIVITY_PAGE_SIZE,
   position: ['bottomRight'],
@@ -27,22 +24,26 @@ const activityPagination = {
 export default function MyActivity() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('bookings');
-  const [bookings, setBookings] = useState([]);
-  const [loans, setLoans] = useState([]);
+  const [allBookings, setAllBookings] = useState([]);
+  const [allLoans, setAllLoans] = useState([]);
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [loanActionId, setLoanActionId] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     fetchMyData();
+    const timer = setInterval(() => { setNow(Date.now()); fetchMyData(true); }, 30000);
+    return () => clearInterval(timer);
   }, []);
 
-  async function fetchMyData() {
-    setLoading(true);
+  async function fetchMyData(silent = false) {
+    if (silent !== true) setLoading(true);
     try {
       const [bRes, lRes, rRes] = await Promise.all([
-        fetch('/api/bookings'),
-        fetch('/api/device-loans'),
+        fetch('/api/bookings?include_history=true'),
+        fetch('/api/device-loans?include_history=true'),
         fetch('/api/issues'),
       ]);
       const bData = await bRes.json();
@@ -50,18 +51,18 @@ export default function MyActivity() {
       const rData = await rRes.json();
 
       if (bData.success) {
-        setBookings(
+        setAllBookings(
           bData.bookings
-            .filter(b => b.user_id === user?.user_id)
-            .sort((a, b) => new Date(b.start_time) - new Date(a.start_time))
+            .filter((b) => b.user_id != null && user?.user_id != null && Number(b.user_id) === Number(user.user_id))
+            .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.booking_id - b.booking_id)
         );
       }
       if (lData.success) {
-        setLoans(
+        setAllLoans(
           lData.loans
-            .filter((loan) => Number(loan.user_id) === Number(user?.user_id))
+            .filter((loan) => loan.user_id != null && user?.user_id != null && Number(loan.user_id) === Number(user.user_id))
             .sort(
-            (a, b) => new Date(b.created_at || b.expected_return_time) - new Date(a.created_at || a.expected_return_time)
+            (a, b) => new Date(a.created_at) - new Date(b.created_at) || a.loan_id - b.loan_id
             )
         );
       }
@@ -108,6 +109,15 @@ export default function MyActivity() {
     }
   }
 
+  const bookings = useMemo(
+    () => allBookings.filter((booking) => isBookingEnded(booking, now)),
+    [allBookings, now]
+  );
+  const loans = useMemo(
+    () => allLoans.filter((loan) => isLoanEnded(loan)),
+    [allLoans]
+  );
+
   const bookingColumns = [
     {
       title: 'Facility',
@@ -129,7 +139,6 @@ export default function MyActivity() {
       title: 'Time Window',
       key: 'time',
       sorter: (a, b) => new Date(a.start_time) - new Date(b.start_time),
-      defaultSortOrder: 'descend',
       render: (_, record) => (
         <span style={{ fontSize: 12, fontFamily: 'monospace' }}>
           {formatDateTime(record.start_time)} &rarr; {formatDateTime(record.end_time)}
@@ -142,11 +151,11 @@ export default function MyActivity() {
       key: 'status',
       render: (status) => <StatusTag status={status} />,
     },
-    ...(bookings.some((booking) => !['rejected', 'cancelled'].includes(booking.status)) ? [{
+    ...(bookings.some((booking) => !isBookingEnded(booking, now)) ? [{
       title: 'Action',
       key: 'action',
       render: (_, record) => {
-        if (record.status === 'rejected' || record.status === 'cancelled') return null;
+        if (isBookingEnded(record, now)) return null;
         return (
           <Popconfirm
             title="Cancel Reservation"
@@ -202,7 +211,6 @@ export default function MyActivity() {
       dataIndex: 'expected_return_time',
       key: 'expected_return_time',
       sorter: (a, b) => new Date(a.expected_return_time) - new Date(b.expected_return_time),
-      defaultSortOrder: 'descend',
       render: (time, record) => (
         <Space orientation="vertical" size={2}>
           <span>{formatDateTime(time)}</span>
@@ -265,7 +273,6 @@ export default function MyActivity() {
       dataIndex: 'created_at',
       key: 'created_at',
       sorter: (a, b) => new Date(a.created_at) - new Date(b.created_at),
-      defaultSortOrder: 'descend',
       render: (d) => formatDateTime(d),
     },
     {
@@ -290,7 +297,7 @@ export default function MyActivity() {
           dataSource={bookings}
           columns={bookingColumns}
           rowKey="booking_id"
-          loading={loading}
+          loading={skeletonTableLoading(showSkeleton, 5, 6)}
           pagination={activityPagination}
           size="small"
           locale={{ emptyText: <Empty description="No room reservations found" /> }}
@@ -310,7 +317,7 @@ export default function MyActivity() {
           dataSource={loans}
           columns={loanColumns}
           rowKey="loan_id"
-          loading={loading}
+          loading={skeletonTableLoading(showSkeleton, 5, 6)}
           pagination={activityPagination}
           size="small"
           locale={{ emptyText: <Empty description="No hardware loans found" /> }}
@@ -330,7 +337,7 @@ export default function MyActivity() {
           dataSource={reports}
           columns={reportColumns}
           rowKey="report_id"
-          loading={loading}
+          loading={skeletonTableLoading(showSkeleton, 5, 6)}
           pagination={activityPagination}
           size="small"
           locale={{ emptyText: <Empty description="No damage reports submitted" /> }}
@@ -340,13 +347,13 @@ export default function MyActivity() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="student-portal-page student-portal-activity" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
         title="My Activity & Bookings"
-        subtitle="Track your room reservations, borrowed hardware devices, and reported damage breakdown tickets."
+        subtitle="Track room reservations, equipment loans, and damage reports"
       />
 
-      <Card bordered={false} style={{ borderRadius: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <Card bordered={false}>
         <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
       </Card>
     </div>
